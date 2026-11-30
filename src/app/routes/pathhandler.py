@@ -234,6 +234,9 @@ def get_path(
             READING_HISTORY_PATH.read_text(encoding="utf-8")
         ).get("books", {})
 
+    if reading_history.get(f"book_{target_id}.txt", {}).get("is_read") is True:
+        return []
+
     media_by_id = {}
     read_media_ids = set()
     for book_path in BOOKS_PATH.glob("book_*.txt"):
@@ -244,9 +247,6 @@ def get_path(
         if history.get("is_read") is True:
             initial_vocabulary.account_for_media(media_by_id[book_id])
             read_media_ids.add(book_id)
-
-    if target_id in read_media_ids:
-        return []
 
     target_media = media_by_id[target_id]
     graph_media = [
