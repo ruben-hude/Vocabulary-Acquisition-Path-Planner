@@ -24,7 +24,7 @@ const simulation = d3.forceSimulation(nodes)
   .on("tick", ticked);
 
 function getBookId(name) {
-  const match = /^book_(\d+)$/.exec(name);
+  const match = /^(?:book_)?(\d+)(?:\.txt)?$/.exec(String(name));
   return match ? Number(match[1]) : null;
 }
 
@@ -73,7 +73,10 @@ async function loadGraph() {
     const readBooksResponse = await apiFetch("/api/read-books");
     const readBooksData = await readBooksResponse.json();
     readBookIds = new Set(
-      readBooksData.map(book => String(book.id))
+      readBooksData
+        .map(book => getBookId(book.id))
+        .filter(id => id !== null)
+        .map(String)
     );
 
     nodes = [
