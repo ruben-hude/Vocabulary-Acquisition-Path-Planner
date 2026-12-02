@@ -29,6 +29,6 @@ def ping():
 # Mount last so that it does not hide the API routes.
 app.mount(
     "/",
-    StaticFiles(directory=Path(__file__).parent / "routes" / "static", html=True),
+    StaticFiles(directory=Path(__file__).parent / "static", html=True),
     name="static",
 )

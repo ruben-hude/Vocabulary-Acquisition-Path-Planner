@@ -5,6 +5,8 @@ segmented buttons switch the language at any time.
 
 Run with:
     python -m vocabulary_acquisition_path_planner.gui
+
+This application is not used in the project for now, but can be useful for further development.
 """
 
 from __future__ import annotations
