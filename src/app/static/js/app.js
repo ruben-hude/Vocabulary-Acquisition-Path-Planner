@@ -4,6 +4,7 @@
     profile: "/api/profile",
     readBooks: "/api/read-books",
     books: "/api/books",
+    book: "/api/book",
     path: "/api/path",
   };
 
@@ -11,6 +12,7 @@
   let readBookIds = new Set();
   let selectedTargetBookId = "";
   let selectedReadBookId = "";
+  let selectedExplorationBookId = "";
 
   // ---------- Traductions : l'API envoie de l'anglais, la page est en français ----------
   const MONTHS_SHORT = {
@@ -59,6 +61,48 @@
     const banner = el("div", "", message);
     banner.style.cssText = "position:fixed;top:0;left:0;right:0;padding:10px;background:#d65a5a;color:#fff;text-align:center;font-weight:500;z-index:10";
     document.body.prepend(banner);
+  }
+
+  function renderExplorationBook(book, similarity) {
+    const details = document.querySelector("#exploration-book-details");
+    const status = document.querySelector("#exploration-book-status");
+    const metadata = [
+      el("p", "exploration-book-meta", `Auteur : ${book.author}`),
+    ];
+    if (book.date !== null && book.date !== undefined) {
+      metadata.push(el("p", "exploration-book-meta", `Première publication : ${book.date}`));
+    }
+
+    details.replaceChildren(
+      el("h2", "exploration-book-title", book.name),
+      ...metadata,
+      el("p", "exploration-book-similarity",
+        `Vocabulaire connu : ${(similarity * 100).toFixed(1)} %`)
+    );
+    details.hidden = false;
+    status.hidden = true;
+  }
+
+  async function showExplorationBook(bookId, similarity) {
+    const status = document.querySelector("#exploration-book-status");
+    const details = document.querySelector("#exploration-book-details");
+    selectedExplorationBookId = bookId;
+    status.textContent = "Chargement des informations du livre…";
+    status.hidden = false;
+    details.hidden = true;
+
+    try {
+      const book = await getJSON(`${API.book}/${encodeURIComponent(bookId)}`);
+      if (selectedExplorationBookId !== bookId) {
+        return;
+      }
+      renderExplorationBook(book, similarity);
+    } catch (error) {
+      console.error(`Unable to load book ${bookId}:`, error);
+      if (selectedExplorationBookId === bookId) {
+        status.textContent = `Impossible de charger les informations : ${error.message}`;
+      }
+    }
   }
 
   // Bloc de remplacement quand un livre n'a pas de couverture
@@ -518,6 +562,33 @@
   document.querySelector("#calculate-path").addEventListener("click", calculatePath);
   document.querySelector("#path-threshold").addEventListener("input", event => {
     document.querySelector("#threshold-value").textContent = event.target.value;
+  });
+
+  window.addEventListener("message", event => {
+    const iframe = document.querySelector("#exploration .exploration-map iframe");
+    if (
+      !iframe ||
+      event.origin !== window.location.origin ||
+      event.source !== iframe.contentWindow ||
+      !event.data ||
+      event.data.type !== "exploration-book-selected"
+    ) {
+      return;
+    }
+
+    const bookId = String(event.data.bookId ?? "");
+    const similarity = event.data.similarity;
+    if (
+      !/^\d+$/.test(bookId) ||
+      typeof similarity !== "number" ||
+      !Number.isFinite(similarity) ||
+      similarity < 0 ||
+      similarity > 1
+    ) {
+      return;
+    }
+
+    void showExplorationBook(bookId, similarity);
   });
 
   init();
