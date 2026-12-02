@@ -36,14 +36,20 @@ def get_books():
     for file in BOOKS_PATH.glob("book_*.txt"):
         book_id = file.stem.removeprefix("book_")
         book_metadata = metadata.get(book_id)
-        if book_metadata is None or not isinstance(book_metadata.get("title"), str):
+        if (
+            book_metadata is None
+            or not isinstance(book_metadata.get("title"), str)
+            or not isinstance(book_metadata.get("author"), str)
+        ):
             raise HTTPException(
                 status_code=503,
-                detail=f"Book title metadata is unavailable for book {book_id}.",
+                detail=f"Book metadata is unavailable for book {book_id}.",
             )
         books.append({
+            "id": book_id,
             "name": file.stem,
             "title": book_metadata["title"],
+            "author": book_metadata["author"],
             "path": str(file.relative_to(PROJECT_ROOT)),
         })
     return {"books": books}
