@@ -22,17 +22,6 @@ target level/media while taking the cost of each piece of media into account.
 
 Create and activate a virtual environment from the project root.
 
-### macOS and Linux
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install pandas
-pip install openpyxl
-pip install pytest
-pip install tkinter
-```
-
 ### Windows (PowerShell)
 
 ```powershell
@@ -41,10 +30,29 @@ python -m venv .venv
 pip install pandas
 pip install openpyxl
 pip install pytest
-pip install tkinter
+pip install "fastapi[standard]"
 ```
 
-Run the test suite with:
+### macOS and Linux
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install pandas
+pip install openpyxl
+pip install pytest
+pip install "fastapi[standard]"
+```
+
+Run the test suite from the project root.
+
+### Windows (PowerShell)
+
+```powershell
+pytest
+```
+
+### macOS and Linux
 
 ```bash
 pytest
@@ -52,7 +60,28 @@ pytest
 
 For instructions on running the project scripts, see [docs/SCRIPTS.md](docs/SCRIPTS.md).
 
-Run the current UI by launching `src/vocabulary_acquisition_path_planner/gui_v3.py` with Python 3.
+## Run the web application
+
+From the project root, use the instructions for your operating system.
+
+### Windows (PowerShell)
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+fastapi dev src/app/main.py
+```
+
+### macOS and Linux
+
+```bash
+export PYTHONPATH=src
+fastapi dev src/app/main.py
+```
+
+Keep the terminal open while using the application, then visit
+<http://127.0.0.1:8000/ui-v2.html>. Do not open the HTML file directly in the
+browser; the page needs the API provided by the server. Press `Ctrl+C` in the
+terminal to stop the server.
 
 ## Problem Model
 

@@ -34,7 +34,7 @@ then install the required dependencies:
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install fastapi uvicorn
+pip install "fastapi[standard]"
 pip install pandas openpyxl
 ```
 
@@ -43,18 +43,29 @@ On macOS or Linux:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install fastapi uvicorn
+pip install "fastapi[standard]"
 pip install pandas openpyxl
 ```
 
 ## Launch
 
-From the project root, start the FastAPI API with:
+From the project root, start the FastAPI server.
+
+### Windows (PowerShell)
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
 fastapi dev src/app/main.py
 ```
+
+### macOS and Linux
+
+```bash
+export PYTHONPATH=src
+fastapi dev src/app/main.py
+```
+
+Keep the terminal open while using the application.
 
 Open the page you want to test:
 
@@ -67,8 +78,8 @@ The server exposes the interactive page and API routes through
 
 ## Test the profile workflow
 
-The `ui-v2.html` page uses the real profile and path APIs. On Windows, start
-the server with `PYTHONPATH` set as above, then open:
+The `ui-v2.html` page uses the real profile and path APIs. Start the server
+using the command for your operating system above, then open:
 
 ```text
 http://127.0.0.1:8000/ui-v2.html
@@ -83,13 +94,6 @@ To calculate a path, open **Parcours**, search for a target by title or author,
 select a result, adjust the comprehension threshold if needed, and select
 **Calculer le chemin**. Leave `USE_FAKE_DATA` unset or set it to `0` to use
 the real data service.
-
-On macOS or Linux, set the import path before starting the API:
-
-```bash
-export PYTHONPATH=src
-fastapi dev src/app/main.py
-```
 
 ## Structure
 

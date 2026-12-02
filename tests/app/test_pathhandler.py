@@ -18,9 +18,9 @@ def test_books_include_metadata_titles(book_files, monkeypatch):
     metadata_path = book_files.parent / "books_metadata.json"
     metadata_path.write_text(
         json.dumps({
-            "1": {"title": "First Book"},
-            "2": {"title": "Second Book"},
-            "3": {"title": "Third Book"},
+            "1": {"title": "First Book", "author": "Author One"},
+            "2": {"title": "Second Book", "author": "Author Two"},
+            "3": {"title": "Third Book", "author": "Author Three"},
         }),
         encoding="utf-8",
     )
@@ -37,6 +37,12 @@ def test_books_include_metadata_titles(book_files, monkeypatch):
         "First Book",
         "Second Book",
         "Third Book",
+    ]
+    assert [book["id"] for book in result["books"]] == ["1", "2", "3"]
+    assert [book["author"] for book in result["books"]] == [
+        "Author One",
+        "Author Two",
+        "Author Three",
     ]
 
 
