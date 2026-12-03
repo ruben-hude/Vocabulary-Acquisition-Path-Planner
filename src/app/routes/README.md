@@ -89,6 +89,8 @@ On the profile page, select the known-words count to open **Mes livres lus**.
 The page lists completed books from newest to oldest and provides a search by
 title or author. Select a result to mark it as read or undo its read status.
 Those changes are stored in `data/processed/reading_history.json`.
+Select **Modifier le profil** to update the displayed name; it is saved in
+`data/processed/profile.json`, and the profile icon uses the name's initial.
 
 To calculate a path, open **Parcours**, search for a target by title or author,
 select a result, adjust the comprehension threshold if needed, and select

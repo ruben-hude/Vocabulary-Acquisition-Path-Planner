@@ -1,5 +1,5 @@
 from typing import Literal
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class VocabularyPoint(BaseModel):
@@ -14,6 +14,10 @@ class Profile(BaseModel):
     known_words: int
     nb_read_books: int
     history: list[VocabularyPoint]
+
+
+class ProfileNameUpdate(BaseModel):
+    name: str = Field(max_length=80)
 
 
 class ReadBook(BaseModel):

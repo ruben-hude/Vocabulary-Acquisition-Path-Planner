@@ -14,6 +14,7 @@ def _client_with_books(tmp_path, monkeypatch):
     books_path = project_root / "data" / "raw" / "gutenberg_books"
     books_path.mkdir(parents=True)
     history_path = project_root / "data" / "processed" / "reading_history.json"
+    profile_path = project_root / "data" / "processed" / "profile.json"
     metadata_path = project_root / "data" / "books_metadata.json"
     metadata_path.write_text(
         json.dumps({
@@ -32,6 +33,7 @@ def _client_with_books(tmp_path, monkeypatch):
     monkeypatch.setattr(real_data, "PROJECT_ROOT", project_root)
     monkeypatch.setattr(real_data, "BOOKS_PATH", books_path)
     monkeypatch.setattr(real_data, "HISTORY_PATH", history_path)
+    monkeypatch.setattr(real_data, "PROFILE_PATH", profile_path)
     monkeypatch.setattr(pathhandler, "PROJECT_ROOT", project_root)
     monkeypatch.setattr(pathhandler, "BOOKS_PATH", books_path)
     monkeypatch.setattr(pathhandler, "READING_HISTORY_PATH", history_path)
@@ -141,3 +143,25 @@ def test_read_state_routes_reject_unknown_books(tmp_path, monkeypatch):
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Book not found"
+
+
+def test_profile_name_can_be_updated_and_persists(tmp_path, monkeypatch):
+    with _client_with_books(tmp_path, monkeypatch) as client:
+        response = client.put("/api/profile", json={"name": "  Alex Martin  "})
+
+        assert response.status_code == 200
+        assert response.json()["name"] == "Alex Martin"
+        assert client.get("/api/profile").json()["name"] == "Alex Martin"
+
+    profile_path = tmp_path / "data" / "processed" / "profile.json"
+    assert json.loads(profile_path.read_text(encoding="utf-8")) == {
+        "name": "Alex Martin"
+    }
+
+
+def test_profile_name_rejects_whitespace_only(tmp_path, monkeypatch):
+    with _client_with_books(tmp_path, monkeypatch) as client:
+        response = client.put("/api/profile", json={"name": "   "})
+
+        assert response.status_code == 422
+        assert client.get("/api/profile").json()["name"] == "Camille"

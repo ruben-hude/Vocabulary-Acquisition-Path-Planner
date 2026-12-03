@@ -24,6 +24,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 BOOKS_PATH = PROJECT_ROOT / "data" / "raw" / "gutenberg_books"
 HISTORY_PATH = PROJECT_ROOT / "data" / "processed" / "reading_history.json"
 PREFS_PATH = PROJECT_ROOT / "data" / "processed" / "user_preferences.json"
+PROFILE_PATH = PROJECT_ROOT / "data" / "processed" / "profile.json"
+DEFAULT_PROFILE_NAME = "Camille"
 
 MONTH_NAMES = [
     "January", "February", "March", "April", "May", "June",
@@ -142,12 +144,26 @@ def _compute_learner_state():
 def get_profile() -> Profile:
     _, read_books, total_known, level, member_since, history_points = _compute_learner_state()
     return Profile(
-        name="Camille",
+        name=get_profile_name(),
         member_since=member_since,
         level=level,
         known_words=total_known,
         nb_read_books=len(read_books),
         history=history_points,
+    )
+
+
+def get_profile_name() -> str:
+    if not PROFILE_PATH.exists():
+        return DEFAULT_PROFILE_NAME
+    return json.loads(PROFILE_PATH.read_text(encoding="utf-8"))["name"]
+
+
+def save_profile_name(name: str) -> None:
+    PROFILE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    PROFILE_PATH.write_text(
+        json.dumps({"name": name}, indent=2) + "\n",
+        encoding="utf-8",
     )
 
 

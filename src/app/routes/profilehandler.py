@@ -1,7 +1,7 @@
 import os
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.models import CurrentPath, Preferences, Profile, ReadBook
+from app.models import CurrentPath, Preferences, Profile, ProfileNameUpdate, ReadBook
 from app.services import fake_data, real_data
 
 # Si USE_FAKE_DATA=1 dans le terminal, on utilise fake_data, sinon real_data
@@ -17,6 +17,18 @@ def get_profile_data():
 
 @router.get("/profile", response_model=Profile)
 def get_profile(profile_data=Depends(get_profile_data)):
+    return profile_data.get_profile()
+
+
+@router.put("/profile", response_model=Profile)
+def update_profile(
+    profile_update: ProfileNameUpdate,
+    profile_data=Depends(get_profile_data),
+):
+    name = profile_update.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="Profile name cannot be empty")
+    profile_data.save_profile_name(name)
     return profile_data.get_profile()
 
 
