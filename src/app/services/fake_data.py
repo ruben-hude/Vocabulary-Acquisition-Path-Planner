@@ -4,13 +4,14 @@ from app.models import (
 )
 
 _preferences = Preferences(genres=["Fantasy", "Classics"], favorite_books=["narnia"])
+_profile_name = "Camille"
 
 
 def get_profile() -> Profile:
     words = [2100, 2380, 2650, 2900, 3050, 3200]
     months = ["June", "July", "August", "September", "October", "November"]
     return Profile(
-        name="Camille",
+        name=_profile_name,
         member_since="June 2026",
         level="B2",
         known_words=3200,
@@ -18,6 +19,11 @@ def get_profile() -> Profile:
         history=[VocabularyPoint(month=month, known_words=value)
                  for month, value in zip(months, words)],
     )
+
+
+def save_profile_name(name: str) -> None:
+    global _profile_name
+    _profile_name = name
 
 
 def get_read_books() -> list[ReadBook]:

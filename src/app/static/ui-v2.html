@@ -27,7 +27,7 @@
         <div class="user-info muted">Membre depuis juin 2026  ·  14 livres lus</div>
       </div>
     </div>
-    <button class="btn-outline">Modifier le profil</button>
+    <a class="btn-outline" href="#modifier-profil">Modifier le profil</a>
   </div>
 
   <!-- Évolution du vocabulaire -->
@@ -189,6 +189,29 @@
       </div>
     </div>
     <a class="btn-filled" href="#exploration">Voir les livres accessibles</a>
+  </div>
+</section>
+
+<!-- ======================= PAGE MODIFICATION DU PROFIL ======================= -->
+<section class="page" id="modifier-profil" aria-label="Modifier le profil">
+  <h1 class="page-title">Modifier le profil</h1>
+  <a class="btn-outline profile-edit-back" href="#profil">Retour au profil</a>
+
+  <div class="card profile-edit-card">
+    <div>
+      <div class="surtitre">Informations personnelles</div>
+      <h2 class="card-title profile-edit-title">Nom du profil</h2>
+    </div>
+    <form id="profile-form">
+      <label for="profile-name">Nom
+        <input id="profile-name" name="name" type="text" maxlength="80" autocomplete="name" required>
+      </label>
+      <p class="profile-edit-status" id="profile-edit-status" role="status" aria-live="polite"></p>
+      <div class="profile-edit-actions">
+        <a class="btn-outline" href="#profil">Annuler</a>
+        <button class="btn-filled" type="submit">Enregistrer</button>
+      </div>
+    </form>
   </div>
 </section>
 

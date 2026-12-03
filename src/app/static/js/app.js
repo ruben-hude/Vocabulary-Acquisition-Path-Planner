@@ -9,6 +9,8 @@
   };
 
   let booksById = new Map();
+  let currentProfile = null;
+  let currentTargetTitle = "aucun";
   let readBookIds = new Set();
   let selectedTargetBookId = "";
   let selectedReadBookId = "";
@@ -117,8 +119,11 @@
 
   // ---------- Profil : identité, niveau, pastille ----------
   function renderProfile(p, targetTitle) {
+    currentProfile = p;
+    currentTargetTitle = targetTitle;
     document.querySelector("#profil .user-name").textContent = p.name;
-    document.querySelector("#profil .avatar").textContent = p.name.trim().charAt(0).toUpperCase();
+    document.querySelector("#profil .avatar").textContent =
+      Array.from(p.name.trim())[0]?.toLocaleUpperCase("fr-FR") ?? "?";
     document.querySelector("#profil .user-info").textContent =
       `Membre depuis ${memberSinceFR(p.member_since)}  ·  ${p.nb_read_books} livres lus`;
     document.querySelector(".niveau-badge").textContent = p.level;
@@ -129,6 +134,41 @@
     document.querySelector("#parcours .depart small").textContent = `${fmt(p.known_words)} mots`;
     document.querySelector("#parcours .depart em").textContent = p.level;
     renderCurve(p.history);
+  }
+
+  function prepareProfileEditor() {
+    if (!currentProfile) return;
+    document.querySelector("#profile-name").value = currentProfile.name;
+    document.querySelector("#profile-edit-status").textContent = "";
+  }
+
+  async function saveProfileName(event) {
+    event.preventDefault();
+    const input = document.querySelector("#profile-name");
+    const status = document.querySelector("#profile-edit-status");
+    const button = document.querySelector("#profile-form button[type='submit']");
+    button.disabled = true;
+    status.textContent = "";
+
+    try {
+      const response = await fetch(API.profile, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: input.value }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.detail || `Erreur ${response.status}`);
+      }
+
+      renderProfile(result, currentTargetTitle);
+      location.hash = "#profil";
+    } catch (error) {
+      console.error("Unable to update the profile name:", error);
+      status.textContent = `Échec de la mise à jour : ${error.message}`;
+    } finally {
+      button.disabled = false;
+    }
   }
 
   // ---------- Courbe du vocabulaire ----------
@@ -526,6 +566,7 @@
       ]);
       populateBookControls(catalogData.books, readBooks);
       renderProfile(profile, "aucun");
+      if (location.hash === "#modifier-profil") prepareProfileEditor();
       renderReadBooks(readBooks);
       renderReadHistory(readBooks);
       renderPath(null);
@@ -560,6 +601,10 @@
   });
   document.querySelector("#toggle-read-book").addEventListener("click", toggleReadBook);
   document.querySelector("#calculate-path").addEventListener("click", calculatePath);
+  document.querySelector("#profile-form").addEventListener("submit", saveProfileName);
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#modifier-profil") prepareProfileEditor();
+  });
   document.querySelector("#path-threshold").addEventListener("input", event => {
     document.querySelector("#threshold-value").textContent = event.target.value;
   });

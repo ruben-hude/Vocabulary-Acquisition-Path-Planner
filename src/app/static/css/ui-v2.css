@@ -36,6 +36,18 @@
   .user-name{font-size:28px;font-weight:700}
   .user-info{font-size:15px;margin-top:4px;white-space:pre}
   .identite .btn-outline{width:200px;height:44px;border-radius:22px;font-size:15px}
+  .identite .btn-outline{text-decoration:none}
+
+  .profile-edit-back{position:absolute;left:1600px;top:40px;width:220px;height:48px;border-radius:24px;font-size:15px;text-decoration:none}
+  .profile-edit-card{left:40px;top:124px;width:1220px;height:420px;padding:40px;display:flex;flex-direction:column;gap:32px}
+  .profile-edit-title{margin-top:8px}
+  #profile-form{display:flex;flex-direction:column;gap:16px;max-width:560px}
+  #profile-form label{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:500}
+  #profile-name{height:48px;border:1px solid var(--outline);border-radius:10px;padding:0 12px;font:inherit;color:var(--on-surface)}
+  #profile-name:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  .profile-edit-status{min-height:20px;font-size:14px;color:var(--red)}
+  .profile-edit-actions{display:flex;justify-content:flex-end;gap:12px}
+  .profile-edit-actions .btn-outline,.profile-edit-actions .btn-filled{width:180px;height:48px;border-radius:24px;font-size:15px;text-decoration:none}
 
   .vocab{left:40px;top:264px;width:1220px;height:390px;padding:28px;display:flex;flex-direction:column;gap:16px}
   .vocab-head{display:flex;justify-content:space-between;align-items:center}
