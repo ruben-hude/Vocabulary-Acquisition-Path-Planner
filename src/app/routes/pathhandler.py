@@ -2,18 +2,20 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-import json
-
-from fastapi import APIRouter, HTTPException, Query, Query
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import RedirectResponse
 
 from vocabulary_acquisition_path_planner.models.learner_vocabulary import (
     LearnerVocabulary,
 )
 from vocabulary_acquisition_path_planner.models.media import Media
+from vocabulary_acquisition_path_planner.search.graph import Graph
+from vocabulary_acquisition_path_planner.search.path_finder import PathFinder
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 BOOKS_PATH = PROJECT_ROOT / "data" / "raw" / "gutenberg_books" # Path to the folder containing the books
+SIMILARITIES_PATH = PROJECT_ROOT / "data" / "raw" / "similarity_books.json"
+READING_HISTORY_PATH = PROJECT_ROOT / "data" / "processed" / "reading_history.json"
 
 router = APIRouter(prefix="/api", tags=["path"])
 

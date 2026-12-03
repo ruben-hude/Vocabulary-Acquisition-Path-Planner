@@ -1,20 +1,26 @@
+const graphElement = document.querySelector("#graph");
+const canvas = document.querySelector("#link-canvas");
+const context = canvas.getContext("2d");
 const svg = d3.select("svg");
-let width = svg.node().clientWidth;
-let height = svg.node().clientHeight;
+let width = graphElement.clientWidth;
+let height = graphElement.clientHeight;
 
-const linkLayer = svg.append("g").attr("stroke", "#999");
 const nodeLayer = svg.append("g");
+const MAX_SIMULATION_LINKS = 5000;
 
 let books = [];
 let allLinks = [];
 let nodes = [];
-let linkSel = null;
 let nodeSel = null;
 let selectedNodeId = null;
 let readBookIds = new Set();
 let directLinks = [];
 let pathLinks = [];
-let viewMode = "person";
+let currentLinks = [];
+let nodeById = new Map();
+let directLinksLoaded = false;
+let lastLinkDraw = 0;
+let viewMode = "book";
 let bookViewSourceId = null;
 
 const simulation = d3.forceSimulation(nodes)
@@ -22,6 +28,15 @@ const simulation = d3.forceSimulation(nodes)
   .force("charge", d3.forceManyBody().strength(-30))
   .force("center", d3.forceCenter(width / 2, height / 2))
   .on("tick", ticked);
+
+function resizeCanvas() {
+  const pixelRatio = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.round(width * pixelRatio));
+  canvas.height = Math.max(1, Math.round(height * pixelRatio));
+  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+}
+
+resizeCanvas();
 
 function getBookId(name) {
   const match = /^book_(\d+)$/.exec(name);
@@ -66,6 +81,7 @@ async function loadGraph() {
       threshold: link.similar_percent * 100,
       similarity: link.similar_percent,
     }));
+    allLinks.sort((left, right) => right.threshold - left.threshold);
 
     const readBooksResponse = await apiFetch("/api/read-books");
     const readBooksData = await readBooksResponse.json();
@@ -81,15 +97,31 @@ async function loadGraph() {
       })),
     ];
 
-    await loadDirectLinks();
-    simulation.nodes(nodes);
     update(+d3.select("#seuil").property("value"));
   } catch (error) {
     console.error("Unable to load the graph:", error);
   }
 }
 
+function getLinksAboveThreshold(threshold) {
+  let low = 0;
+  let high = allLinks.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (allLinks[middle].threshold >= threshold) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return allLinks.slice(0, low);
+}
+
 async function loadDirectLinks() {
+  if (directLinksLoaded) {
+    return;
+  }
+  directLinksLoaded = true;
   directLinks = [];
 
   if (readBookIds.size === 0) {
@@ -205,17 +237,13 @@ function update(threshold) {
   let links;
 
   if (viewMode === "book") {
-    links = [
-      ...allLinks,
-      ...directLinks,
-    ]
-      .filter(link => link.threshold >= threshold)
-      .filter(link =>
-        bookViewSourceId === null ||
+    links = getLinksAboveThreshold(threshold);
+    if (bookViewSourceId !== null) {
+      links = links.filter(link =>
         link.source === bookViewSourceId ||
         link.target === bookViewSourceId
-      )
-      .map(link => ({ ...link }));
+      );
+    }
   } else if (selectedNodeId === null) {
     links = directLinks
       .filter(link => link.threshold >= threshold)
@@ -224,17 +252,20 @@ function update(threshold) {
     links = pathLinks.map(link => ({ ...link }));
   }
 
-  linkSel = linkLayer.selectAll("line")
-    .data(links)
-    .join("line")
-    .attr("stroke-width", d => d.path ? 5 : 6 - d.threshold / 20)
-    .attr("stroke", d => d.path ? "#d95f02" : d3.interpolateRdYlGn(d.threshold / 100))
-    .attr("title", d =>
-      `Similarity: ${(d.similarity * 100).toFixed(1)}%`
-    );
+  const visibleNodes = viewMode === "book"
+    ? nodes.filter(node => node.kind !== "user")
+    : nodes;
+  currentLinks = links;
+  nodeById = new Map(visibleNodes.map(node => [node.id, node]));
+  simulation.nodes(visibleNodes);
+
+  const layoutLinks = links.slice(0, MAX_SIMULATION_LINKS);
+  simulation.force("link").links(
+    layoutLinks.map(link => ({ ...link }))
+  );
 
   nodeSel = nodeLayer.selectAll("g")
-    .data(nodes, d => d.id)
+    .data(visibleNodes, d => d.id)
     .join(enter => {
       const g = enter.append("g").call(drag(simulation));
       g.append("circle").attr("r", d =>
@@ -250,6 +281,7 @@ function update(threshold) {
       return g;
     });
 
+  d3.select("#link-count").text(links.length.toLocaleString());
   nodeSel
     .on("click", (event, d) => {
       event.stopPropagation();
@@ -293,16 +325,11 @@ function update(threshold) {
       return "steelblue";
     });
 
-  simulation.force("link").links(links);
+  drawLinks(currentLinks);
   simulation.alpha(1).restart();
 }
 
 function ticked() {
-  if (linkSel) {
-    linkSel
-      .attr("x1", d => d.source.x).attr("y1", d => d.source.y)
-      .attr("x2", d => d.target.x).attr("y2", d => d.target.y);
-  }
   if (nodeSel) {
     nodeSel.attr("transform", d => {
       const radius = d.kind === "user" ? 18 : d.kind === "read" ? 16 : 14;
@@ -311,6 +338,74 @@ function ticked() {
       return `translate(${d.x},${d.y})`;
     });
   }
+
+  const now = performance.now();
+  if (now - lastLinkDraw >= 50 || simulation.alpha() < 0.02) {
+    drawLinks(currentLinks);
+    lastLinkDraw = now;
+  }
+}
+
+function drawLinks(links) {
+  context.clearRect(0, 0, width, height);
+  const segmentsByThreshold = new Map();
+  const pathSegments = [];
+
+  for (const link of links) {
+    const sourceId = typeof link.source === "object"
+      ? link.source.id
+      : link.source;
+    const targetId = typeof link.target === "object"
+      ? link.target.id
+      : link.target;
+    const source = nodeById.get(String(sourceId));
+    const target = nodeById.get(String(targetId));
+    if (!source || !target ||
+        !Number.isFinite(source.x) || !Number.isFinite(source.y) ||
+        !Number.isFinite(target.x) || !Number.isFinite(target.y)) {
+      continue;
+    }
+
+    const segment = [source.x, source.y, target.x, target.y];
+    if (link.path) {
+      pathSegments.push(segment);
+    } else {
+      const threshold = Math.round(link.threshold);
+      if (!segmentsByThreshold.has(threshold)) {
+        segmentsByThreshold.set(threshold, []);
+      }
+      segmentsByThreshold.get(threshold).push(segment);
+    }
+  }
+
+  for (const [threshold, segments] of segmentsByThreshold) {
+    context.beginPath();
+    for (const [x1, y1, x2, y2] of segments) {
+      context.moveTo(x1, y1);
+      context.lineTo(x2, y2);
+    }
+    context.strokeStyle = d3.interpolateRdYlGn(threshold / 100);
+    context.lineWidth = 0.6;
+    context.globalAlpha = links.length > 100000
+      ? 0.04
+      : links.length > 10000
+        ? 0.1
+        : 0.25;
+    context.stroke();
+  }
+
+  if (pathSegments.length) {
+    context.beginPath();
+    for (const [x1, y1, x2, y2] of pathSegments) {
+      context.moveTo(x1, y1);
+      context.lineTo(x2, y2);
+    }
+    context.strokeStyle = "#d95f02";
+    context.lineWidth = 3;
+    context.globalAlpha = 1;
+    context.stroke();
+  }
+  context.globalAlpha = 1;
 }
 
 function drag(sim) {
@@ -329,7 +424,7 @@ function setThreshold(value) {
     return;
   }
 
-  const threshold = Math.min(100, Math.max(0, value));
+  const threshold = Math.min(100, Math.max(90, value));
   d3.select("#seuil").property("value", threshold);
   d3.select("#seuil-number").property("value", threshold);
   d3.select("#val").text(String(threshold));
@@ -348,27 +443,28 @@ d3.select("#seuil-number").on("input", function () {
 
 d3.select("#seuil-number").on("change", function () {
   if (this.value === "") {
-    setThreshold(0);
+    setThreshold(90);
   } else {
     setThreshold(+this.value);
   }
 });
 
-d3.select("#view-toggle").on("click", () => {
+d3.select("#view-toggle").on("click", async () => {
   const threshold = +d3.select("#seuil").property("value");
 
-  if (viewMode === "person") {
+  if (viewMode === "book") {
+    viewMode = "person";
+    bookViewSourceId = null;
+    selectedNodeId = null;
+    pathLinks = [];
+    await loadDirectLinks();
+    d3.select("#view-toggle").text("View: person");
+  } else {
     viewMode = "book";
     bookViewSourceId = null;
     selectedNodeId = null;
     pathLinks = [];
     d3.select("#view-toggle").text("View: all books");
-  } else {
-    viewMode = "person";
-    bookViewSourceId = null;
-    selectedNodeId = null;
-    pathLinks = [];
-    d3.select("#view-toggle").text("View: person");
   }
 
   update(threshold);
@@ -383,12 +479,14 @@ svg.on("click", event => {
 });
 
 window.addEventListener("resize", () => {
-  width = svg.node().clientWidth;
-  height = svg.node().clientHeight;
+  width = graphElement.clientWidth;
+  height = graphElement.clientHeight;
+  resizeCanvas();
   simulation
     .force("center", d3.forceCenter(width / 2, height / 2))
     .alpha(0.3)
     .restart();
+  drawLinks(currentLinks);
 });
 
 loadGraph();

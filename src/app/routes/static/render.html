@@ -48,19 +48,41 @@
         padding: 8px 12px;
         cursor: pointer;
       }
+      #graph {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+      }
+      #link-canvas,
+      svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #link-canvas {
+        pointer-events: none;
+      }
+      svg {
+        background: transparent;
+      }
     </style>
   </head>
   <body>
     <div id="controls">
-      <button id="view-toggle" type="button">View: person</button>
+      <button id="view-toggle" type="button">View: all books</button>
       <label
-        >Similarity threshold: <span id="val">50</span>
-        <input type="range" id="seuil" min="0" max="100" step="0.1" value="50" />
-        <input type="number" id="seuil-number" min="0" max="100" step="any" value="50" />
+        >Similarity threshold: <span id="val">99</span>%
+        <input type="range" id="seuil" min="90" max="100" step="0.1" value="99" />
+        <input type="number" id="seuil-number" min="90" max="100" step="any" value="99" />
       </label>
+      <span>Links: <span id="link-count" aria-live="polite">0</span></span>
     </div>
-    <svg></svg>
+    <div id="graph">
+      <canvas id="link-canvas" aria-hidden="true"></canvas>
+      <svg></svg>
+    </div>
 
-    <script src="render.js"></script>
+    <script src="render.js?v=2"></script>
   </body>
 </html>
