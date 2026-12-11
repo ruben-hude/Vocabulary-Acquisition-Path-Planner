@@ -60,6 +60,29 @@ python3 -m pytest
 
 For instructions on running the project scripts, see [docs/SCRIPTS.md](docs/SCRIPTS.md).
 
+## Download books
+
+From the project root, run `scripts/build_library.py` with the Python
+interpreter from the virtual environment. The script downloads up to 1,000
+English-language books from Project Gutenberg via Hugging Face. An internet
+connection is required.
+
+### Windows (PowerShell)
+
+```powershell
+.\.venv\Scripts\python.exe scripts\build_library.py
+```
+
+### macOS and Linux
+
+```bash
+.venv/bin/python scripts/build_library.py
+```
+
+The book texts are saved in `data/raw/gutenberg_books/`, and their metadata is
+saved in `data/books_metadata.json`. The script saves progress as it goes and
+resumes from books already downloaded if you run it again.
+
 ## Run the web application
 
 From the project root, use the instructions for your operating system.
