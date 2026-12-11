@@ -114,14 +114,21 @@ def test_path_calculation_uses_ui_default_threshold(tmp_path, monkeypatch):
     observed_threshold = {}
 
     class CaptureGraph:
-        def __init__(self, media, *, initial_vocabulary, comprehension_threshold):
+        def __init__(
+            self,
+            media,
+            *,
+            initial_vocabulary,
+            comprehension_threshold,
+            precomputed_transition_scores,
+        ):
             observed_threshold["value"] = comprehension_threshold
 
     class EmptyPathFinder:
         def __init__(self, graph):
             pass
 
-        def find_path(self, target_media):
+        def find_path(self, target_media, *, k):
             raise LookupError
 
     monkeypatch.setattr(pathhandler, "Graph", CaptureGraph)
