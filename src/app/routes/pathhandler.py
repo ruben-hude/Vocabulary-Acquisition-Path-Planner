@@ -1,5 +1,3 @@
-import json
-from functools import lru_cache
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query
@@ -117,7 +115,7 @@ def get_book(id: int):
     }
 
 
-@router.get("/similarities")
+@router.get("/api/similarities")
 def get_similarities():
     """Return the precomputed pairwise similarities for available books."""
     similarities = load_similarities()
@@ -142,6 +140,7 @@ def get_similarities():
             links.append({
                 "source": id1,
                 "target": id2,
+                "similar_percent": similar_percent,
                 "similar_percent": similar_percent,
             })
 
