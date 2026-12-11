@@ -221,7 +221,7 @@ def get_similarity(
 def get_path(
     target_id: str,
     comprehension_threshold: float = Query(
-        default=0.8,
+        default=0.75,
         ge=0.0,
         le=1.0,
     ),
