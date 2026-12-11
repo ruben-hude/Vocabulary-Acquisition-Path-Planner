@@ -86,15 +86,40 @@ class PathFinder:
 
     def _candidate_media(self, target_media, k, deadline):
         """Find the union of media in the k cheapest simple pairwise paths."""
+        media_by_id = {id(media): media for media in self.graph.media}
+        cost_by_id = {
+            media_id: sum(media.word_group_occurrences.values())
+            for media_id, media in media_by_id.items()
+        }
+        successors_by_id = {}
+        predecessors_by_id = {media_id: [] for media_id in media_by_id}
+        for media_id, media in media_by_id.items():
+            self._raise_if_timed_out(deadline)
+            successors = self.graph.precomputed_successors(media)
+            successors_by_id[media_id] = successors
+            for successor in successors:
+                predecessors_by_id[id(successor)].append(media_id)
+
+        remaining_costs = self._remaining_costs(
+            id(target_media),
+            predecessors_by_id,
+            cost_by_id,
+            deadline,
+        )
         queue = []
         initial_vertex = self.graph.initial_vertex()
         for edge in self.graph.successors(initial_vertex):
             media = edge.target.media
+            media_id = id(media)
+            if media_id not in remaining_costs:
+                continue
+            cost = cost_by_id[media_id]
             heapq.heappush(
                 queue,
                 (
-                    sum(media.word_group_occurrences.values()),
+                    cost + remaining_costs[media_id],
                     next(self._counter),
+                    cost,
                     (media,),
                 ),
             )
@@ -102,25 +127,28 @@ class PathFinder:
         paths = []
         while queue and len(paths) < k:
             self._raise_if_timed_out(deadline)
-            cost, _, path = heapq.heappop(queue)
+            _, _, cost, path = heapq.heappop(queue)
             current = path[-1]
             if current is target_media:
                 paths.append(path)
                 continue
 
             visited = {id(media) for media in path}
-            for candidate in self.graph.precomputed_successors(current):
+            for candidate in successors_by_id[id(current)]:
                 self._raise_if_timed_out(deadline)
-                if id(candidate) in visited:
+                candidate_id = id(candidate)
+                if (
+                    candidate_id in visited
+                    or candidate_id not in remaining_costs
+                ):
                     continue
-                next_cost = cost + sum(
-                    candidate.word_group_occurrences.values()
-                )
+                next_cost = cost + cost_by_id[candidate_id]
                 heapq.heappush(
                     queue,
                     (
-                        next_cost,
+                        next_cost + remaining_costs[candidate_id],
                         next(self._counter),
+                        next_cost,
                         path + (candidate,),
                     ),
                 )
@@ -133,6 +161,39 @@ class PathFinder:
         return tuple(
             media for media in self.graph.media if id(media) in candidate_ids
         )
+
+    def _remaining_costs(
+        self,
+        target_id,
+        predecessors_by_id,
+        cost_by_id,
+        deadline,
+    ):
+        """Calculate shortest remaining costs to the target in reverse."""
+        queue = [(0, next(self._counter), target_id)]
+        distances = {target_id: 0}
+        while queue:
+            self._raise_if_timed_out(deadline)
+            distance, _, media_id = heapq.heappop(queue)
+            if distance != distances.get(media_id):
+                continue
+            next_distance = distance + cost_by_id[media_id]
+            for predecessor_id in predecessors_by_id[media_id]:
+                self._raise_if_timed_out(deadline)
+                if next_distance >= distances.get(
+                    predecessor_id, float("inf")
+                ):
+                    continue
+                distances[predecessor_id] = next_distance
+                heapq.heappush(
+                    queue,
+                    (
+                        next_distance,
+                        next(self._counter),
+                        predecessor_id,
+                    ),
+                )
+        return distances
 
     def _build_result(self, vertex, cost, parents):
         """Reconstruct a path from parent links."""

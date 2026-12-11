@@ -1,12 +1,20 @@
 import json
 from pathlib import Path
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.routes import pathhandler, profilehandler
 from app.services import real_data
 from vocabulary_acquisition_path_planner.models.media import Media
+
+
+@pytest.fixture(autouse=True)
+def clear_similarity_cache():
+    pathhandler.load_similarities.cache_clear()
+    yield
+    pathhandler.load_similarities.cache_clear()
 
 
 def _client_with_books(tmp_path, monkeypatch):
@@ -20,6 +28,12 @@ def _client_with_books(tmp_path, monkeypatch):
             "11": {"title": "Source Book", "author": "Author One"},
             "98": {"title": "Target Book", "author": "Author Two"},
         }),
+        encoding="utf-8",
+    )
+    similarities_path = project_root / "data" / "raw" / "similarity_books.json"
+    similarities_path.parent.mkdir(parents=True, exist_ok=True)
+    similarities_path.write_text(
+        json.dumps({"11": {"98": 1.0}, "98": {"11": 1.0}}),
         encoding="utf-8",
     )
 
@@ -36,6 +50,7 @@ def _client_with_books(tmp_path, monkeypatch):
     monkeypatch.setattr(pathhandler, "BOOKS_PATH", books_path)
     monkeypatch.setattr(pathhandler, "READING_HISTORY_PATH", history_path)
     monkeypatch.setattr(pathhandler, "BOOKS_METADATA_PATH", metadata_path)
+    monkeypatch.setattr(pathhandler, "SIMILARITIES_PATH", similarities_path)
 
     media_by_name = {
         "book_11.txt": Media({"play": 10}),

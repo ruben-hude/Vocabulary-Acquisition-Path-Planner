@@ -250,15 +250,35 @@ def get_path(
             read_media_ids.add(book_id)
 
     target_media = media_by_id[target_id]
-    graph_media = [
-        media
+    graph_media_by_id = {
+        book_id: media
         for book_id, media in media_by_id.items()
         if book_id not in read_media_ids
-    ]
+    }
+    similarities = load_similarities()
+    precomputed_transition_scores = {}
+    for source_id, source_media in graph_media_by_id.items():
+        try:
+            similarity_row = similarities[source_id]
+            precomputed_transition_scores[id(source_media)] = {
+                id(target_media): similarity_row[target_id]
+                for target_id, target_media in graph_media_by_id.items()
+                if target_media is not source_media
+            }
+        except KeyError as error:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Precomputed similarities are missing for "
+                    f"book {source_id}."
+                ),
+            ) from error
+
     graph = Graph(
-        tuple(graph_media),
+        tuple(graph_media_by_id.values()),
         initial_vocabulary=initial_vocabulary,
         comprehension_threshold=comprehension_threshold,
+        precomputed_transition_scores=precomputed_transition_scores,
     )
 
     try:
