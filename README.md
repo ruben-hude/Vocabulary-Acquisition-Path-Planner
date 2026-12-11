@@ -49,13 +49,13 @@ Run the test suite from the project root.
 ### Windows (PowerShell)
 
 ```powershell
-pytest
+.\.venv\Scripts\python.exe -m pytest
 ```
 
 ### macOS and Linux
 
 ```bash
-pytest
+python3 -m pytest
 ```
 
 For instructions on running the project scripts, see [docs/SCRIPTS.md](docs/SCRIPTS.md).
@@ -68,14 +68,14 @@ From the project root, use the instructions for your operating system.
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
-fastapi dev src/app/main.py
+.\.venv\Scripts\python.exe -m fastapi dev src/app/main.py
 ```
 
 ### macOS and Linux
 
 ```bash
 export PYTHONPATH=src
-fastapi dev src/app/main.py
+.venv/bin/python -m fastapi dev src/app/main.py
 ```
 
 Keep the terminal open while using the application, then visit
