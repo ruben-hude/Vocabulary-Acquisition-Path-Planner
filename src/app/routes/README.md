@@ -78,11 +78,12 @@ The server exposes the interactive page and API routes through
 
 ## Test the profile workflow
 
-The `ui-v2.html` page uses the real profile and path APIs. Start the server
-using the command for your operating system above, then open:
+The `index.html` page uses the real profile and path APIs. Start the server
+using the command for your operating system above. The root URL (`/`) redirects
+to this page; you can also open it directly:
 
 ```text
-http://127.0.0.1:8000/ui-v2.html
+http://127.0.0.1:8000/index.html
 ```
 
 On the profile page, select the known-words count to open **Mes livres lus**.

@@ -79,9 +79,9 @@ fastapi dev src/app/main.py
 ```
 
 Keep the terminal open while using the application, then visit
-<http://127.0.0.1:8000/ui-v2.html>. Do not open the HTML file directly in the
-browser; the page needs the API provided by the server. Press `Ctrl+C` in the
-terminal to stop the server.
+<http://127.0.0.1:8000/>. Do not open the HTML file directly in the browser;
+the page needs the API provided by the server. Press `Ctrl+C` in the terminal
+to stop the server.
 
 ## Problem Model
 
