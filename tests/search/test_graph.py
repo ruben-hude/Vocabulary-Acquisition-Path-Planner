@@ -50,3 +50,12 @@ def test_graph_does_not_return_the_current_media_as_a_successor():
     vertex = Vertex(media, LearnerVocabulary())
 
     assert list(graph.successors(vertex)) == []
+
+
+def test_graph_precomputes_directional_pairwise_comprehension():
+    source = Media({"play": 10})
+    target = Media({"play": 10, "read": 10})
+    graph = Graph([source, target], comprehension_threshold=0.75)
+
+    assert graph.precomputed_successors(source) == ()
+    assert graph.precomputed_successors(target) == (source,)

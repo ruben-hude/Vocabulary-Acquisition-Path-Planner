@@ -219,6 +219,7 @@ def get_path(
         ge=0.0,
         le=1.0,
     ),
+    k: int = Query(default=10, ge=1),
 ):
     """
     Return the ordered list of books to read to reach the target book.
@@ -261,7 +262,7 @@ def get_path(
     )
 
     try:
-        result = PathFinder(graph).find_path(target_media)
+        result = PathFinder(graph).find_path(target_media, k=k)
     except LookupError:
         return []
     except TimeoutError as exc:

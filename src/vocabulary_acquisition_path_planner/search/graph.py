@@ -26,7 +26,7 @@ class Edge:
 
 
 class Graph:
-    """Represent the media graph without materializing all its vertices."""
+    """Represent media transitions and their precomputed pairwise ease."""
 
     def __init__(
         self,
@@ -45,6 +45,39 @@ class Graph:
             else LearnerVocabulary()
         )
         self.comprehension_threshold = comprehension_threshold
+        self._transition_scores = self._precompute_transition_scores()
+
+    def _precompute_transition_scores(self):
+        """Calculate directional comprehension after reading each medium."""
+        scores = {}
+        for source in self.media:
+            source_groups = set(source.word_group_occurrences)
+            for target in self.media:
+                if source is target:
+                    continue
+                target_occurrences = target.word_group_occurrences
+                total_occurrences = sum(target_occurrences.values())
+                common_occurrences = sum(
+                    count
+                    for word_group, count in target_occurrences.items()
+                    if word_group in source_groups
+                )
+                scores[(id(source), id(target))] = (
+                    common_occurrences / total_occurrences
+                    if total_occurrences
+                    else 0.0
+                )
+        return scores
+
+    def precomputed_successors(self, media):
+        """Return media reachable at the configured pairwise threshold."""
+        return tuple(
+            candidate
+            for candidate in self.media
+            if candidate is not media
+            and self._transition_scores[(id(media), id(candidate))]
+            >= self.comprehension_threshold
+        )
 
     def initial_vertex(self):
         """Return the graph's starting vertex before any media is consumed."""
