@@ -93,6 +93,30 @@ def test_read_state_changes_initial_vocabulary_for_path_calculation(
         ).json() == []
 
 
+def test_path_calculation_uses_ui_default_threshold(tmp_path, monkeypatch):
+    observed_threshold = {}
+
+    class CaptureGraph:
+        def __init__(self, media, *, initial_vocabulary, comprehension_threshold):
+            observed_threshold["value"] = comprehension_threshold
+
+    class EmptyPathFinder:
+        def __init__(self, graph):
+            pass
+
+        def find_path(self, target_media):
+            raise LookupError
+
+    monkeypatch.setattr(pathhandler, "Graph", CaptureGraph)
+    monkeypatch.setattr(pathhandler, "PathFinder", EmptyPathFinder)
+
+    with _client_with_books(tmp_path, monkeypatch) as client:
+        response = client.get("/api/path/98")
+
+    assert response.status_code == 200
+    assert observed_threshold["value"] == 0.75
+
+
 def test_read_books_resolves_legacy_filename_ids(tmp_path, monkeypatch):
     with _client_with_books(tmp_path, monkeypatch) as client:
         history_path = tmp_path / "data" / "processed" / "reading_history.json"

@@ -560,8 +560,12 @@
   });
   document.querySelector("#toggle-read-book").addEventListener("click", toggleReadBook);
   document.querySelector("#calculate-path").addEventListener("click", calculatePath);
-  document.querySelector("#path-threshold").addEventListener("input", event => {
-    document.querySelector("#threshold-value").textContent = event.target.value;
+  const pathThreshold = document.querySelector("#path-threshold");
+  const thresholdValue = document.querySelector("#threshold-value");
+  pathThreshold.value = pathThreshold.defaultValue;
+  thresholdValue.textContent = pathThreshold.value;
+  pathThreshold.addEventListener("input", event => {
+    thresholdValue.textContent = event.target.value;
   });
 
   window.addEventListener("message", event => {
