@@ -49,16 +49,39 @@ Run the test suite from the project root.
 ### Windows (PowerShell)
 
 ```powershell
-pytest
+.\.venv\Scripts\python.exe -m pytest
 ```
 
 ### macOS and Linux
 
 ```bash
-pytest
+python3 -m pytest
 ```
 
 For instructions on running the project scripts, see [docs/SCRIPTS.md](docs/SCRIPTS.md).
+
+## Download books
+
+From the project root, run `scripts/build_library.py` with the Python
+interpreter from the virtual environment. The script downloads up to 1,000
+English-language books from Project Gutenberg via Hugging Face. An internet
+connection is required.
+
+### Windows (PowerShell)
+
+```powershell
+.\.venv\Scripts\python.exe scripts\build_library.py
+```
+
+### macOS and Linux
+
+```bash
+.venv/bin/python scripts/build_library.py
+```
+
+The book texts are saved in `data/raw/gutenberg_books/`, and their metadata is
+saved in `data/books_metadata.json`. The script saves progress as it goes and
+resumes from books already downloaded if you run it again.
 
 ## Run the web application
 
@@ -68,20 +91,20 @@ From the project root, use the instructions for your operating system.
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
-fastapi dev src/app/main.py
+.\.venv\Scripts\python.exe -m fastapi dev src/app/main.py
 ```
 
 ### macOS and Linux
 
 ```bash
 export PYTHONPATH=src
-fastapi dev src/app/main.py
+.venv/bin/python -m fastapi dev src/app/main.py
 ```
 
 Keep the terminal open while using the application, then visit
-<http://127.0.0.1:8000/ui-v2.html>. Do not open the HTML file directly in the
-browser; the page needs the API provided by the server. Press `Ctrl+C` in the
-terminal to stop the server.
+<http://127.0.0.1:8000/>. Do not open the HTML file directly in the browser;
+the page needs the API provided by the server. Press `Ctrl+C` in the terminal
+to stop the server.
 
 ## Problem Model
 
@@ -121,7 +144,7 @@ The intended graph is implicit rather than explicitly materialized:
 - a vertex represents a pair `(media, vocabulary state)`;
 - an edge connects two vertices when the media items are different and the
   current vocabulary makes the next item sufficiently understandable;
-- the edge cost represents the effort required to complete the next item.
+- the edge cost represents the effort required to complete the next item. This threshold is set at 95% of common vocabulary, this means a book will not be directly suggested to the user if they do not master at least 95% of vocabulary inside this book. This figure is based on the research work of Paul Nation (Learning Vocabulary in Another Language - I.S.P Nation - Victoria University of Wellington - 2001). 
 
 An initial implementation could use Dijkstra's algorithm to establish a
 baseline. A* or another informed search algorithm may be considered later if a

@@ -2,6 +2,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.routes.pathhandler import router as path_router
@@ -19,6 +20,11 @@ app.add_middleware(
 
 app.include_router(path_router)
 app.include_router(profile_router)
+
+
+@app.get("/", include_in_schema=False)
+def get_index():
+    return RedirectResponse(url="/index.html")
 
 
 @app.get("/api/ping")
