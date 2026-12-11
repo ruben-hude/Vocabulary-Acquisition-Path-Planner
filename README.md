@@ -121,7 +121,7 @@ The intended graph is implicit rather than explicitly materialized:
 - a vertex represents a pair `(media, vocabulary state)`;
 - an edge connects two vertices when the media items are different and the
   current vocabulary makes the next item sufficiently understandable;
-- the edge cost represents the effort required to complete the next item.
+- the edge cost represents the effort required to complete the next item. This threshold is set at 95% of common vocabulary, this means a book will not be directly suggested to the user if they do not master at least 95% of vocabulary inside this book. This figure is based on the research work of Paul Nation (Learning Vocabulary in Another Language - I.S.P Nation - Victoria University of Wellington - 2001). 
 
 An initial implementation could use Dijkstra's algorithm to establish a
 baseline. A* or another informed search algorithm may be considered later if a
