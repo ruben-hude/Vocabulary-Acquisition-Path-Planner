@@ -10,7 +10,11 @@ from vocabulary_acquisition_path_planner.models.learner_vocabulary import (
 )
 from vocabulary_acquisition_path_planner.models.media import Media
 from vocabulary_acquisition_path_planner.search.graph import Graph
+from vocabulary_acquisition_path_planner.search.document_graph import (
+    DocumentGraph,
+)
 from vocabulary_acquisition_path_planner.search.path_finder import PathFinder
+from app.services.precomputed_document_graph import load_document_graph
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 BOOKS_PATH = PROJECT_ROOT / "data" / "raw" / "gutenberg_books" # Path to the folder containing the books
@@ -146,6 +150,115 @@ def get_similarities():
             })
 
     return {"links": links}
+
+
+@router.get("/document-graph")
+def get_document_graph():
+    """Return the precomputed symmetric top-k document graph."""
+    graph = load_document_graph()
+    return {
+        "neighbor_limit": graph.neighbor_limit,
+        "links": [
+            {
+                "source": source_id,
+                "target": target_id,
+                "similarity": similarity,
+            }
+            for source_id, target_id, similarity in graph.edges()
+        ],
+    }
+
+
+@router.get("/document-path/{target_id}")
+def get_document_path(target_id: str):
+    """Return a shortest document path from the learner's known vocabulary."""
+    target_path = BOOKS_PATH / f"book_{target_id}.txt"
+    if not target_path.is_file():
+        raise HTTPException(status_code=404, detail="Target book not found")
+
+    reading_history = {}
+    if READING_HISTORY_PATH.is_file():
+        reading_history = json.loads(
+            READING_HISTORY_PATH.read_text(encoding="utf-8")
+        ).get("books", {})
+
+    read_book_ids = {
+        book_path.stem.removeprefix("book_")
+        for book_path in BOOKS_PATH.glob("book_*.txt")
+        if reading_history.get(book_path.name, {}).get("is_read") is True
+    }
+    if target_id in read_book_ids:
+        return []
+
+    graph: DocumentGraph = load_document_graph()
+    if target_id not in graph.documents:
+        raise HTTPException(
+            status_code=503,
+            detail="The target book is missing from the precomputed document graph.",
+        )
+
+    vocabulary = LearnerVocabulary()
+    book_paths = {
+        book_path.stem.removeprefix("book_"): book_path
+        for book_path in BOOKS_PATH.glob("book_*.txt")
+    }
+    for book_id in sorted(read_book_ids):
+        vocabulary.account_for_media(Media.from_text_file(book_paths[book_id]))
+
+    start_document_ids = graph.profile_neighbors(
+        vocabulary.known_words,
+        excluded_document_ids=read_book_ids,
+    )
+    path = graph.shortest_path(
+        start_document_ids,
+        target_id,
+        excluded_document_ids=read_book_ids,
+    )
+    if path is None:
+        return []
+
+    return _serialize_document_path(path, book_paths)
+
+
+@router.get("/document-path/{source_id}/{target_id}")
+def get_document_path_between_documents(source_id: str, target_id: str):
+    """Return a shortest document path from a source book to a target book."""
+    book_paths = {
+        book_path.stem.removeprefix("book_"): book_path
+        for book_path in BOOKS_PATH.glob("book_*.txt")
+    }
+    if source_id not in book_paths or target_id not in book_paths:
+        raise HTTPException(
+            status_code=404,
+            detail="Source or target book not found",
+        )
+
+    graph: DocumentGraph = load_document_graph()
+    if source_id not in graph.documents or target_id not in graph.documents:
+        raise HTTPException(
+            status_code=503,
+            detail="The source or target book is missing from the precomputed document graph.",
+        )
+
+    path = graph.shortest_path([source_id], target_id)
+    if path is None:
+        return []
+    return _serialize_document_path(path[1:], book_paths)
+
+
+def _serialize_document_path(
+    document_ids: tuple[str, ...],
+    book_paths: dict[str, Path],
+) -> list[dict[str, int | str]]:
+    result = []
+    for book_id in document_ids:
+        media = Media.from_text_file(book_paths[book_id])
+        result.append({
+            "id": book_id,
+            "name": f"book_{book_id}",
+            "cost": sum(media.word_group_occurrences.values()),
+        })
+    return result
 
 
 @router.get("/similarities/you")

@@ -28,7 +28,27 @@ python scripts\find_book_path.py data\raw\gutenberg_books\book_1342.txt data\raw
 
 ## Available Scripts
 
-### 1. `find_book_path.py`
+### 1. `build_document_graph.py`
+Builds the symmetric top-five Jaccard graph used by `/api/document-graph` and
+`/api/document-path/{target_id}`. Run it again after changing the downloaded
+books or the word-family registry.
+
+On Windows (PowerShell):
+```powershell
+$env:PYTHONPATH="src"
+python scripts\build_document_graph.py
+```
+
+On macOS and Linux:
+```bash
+export PYTHONPATH=src
+python3 scripts/build_document_graph.py
+```
+
+The generated `data/processed/document_graph.json` is local build output and
+is not committed. Restart the application after rebuilding the artifact.
+
+### 2. `find_book_path.py`
 Finds an optimal reading path between a source book and a target book using available books in the corpus.
 
 * **Positional Arguments:**
@@ -46,7 +66,7 @@ Finds an optimal reading path between a source book and a target book using avai
 
 ---
 
-### 2. `find_non_obvious_book_path.py`
+### 3. `find_non_obvious_book_path.py`
 Scans available books in `data/raw/gutenberg_books/` to find a source and target pair where direct reading is insufficient, but a valid multi-step learning path exists.
 
 * **This script takes no command-line arguments.** Configuration variables (directory, threshold, time limit) are defined at the top of the file.

@@ -6,12 +6,13 @@ This interactive map visualizes vocabulary relationships between the books
 available in `data/raw/gutenberg_books`.
 
 Each downloaded book is represented by a node labeled with its title from
-`data/books_metadata.json`. A connection is created between two books when they
-share word groups. The displayed similarity is calculated using the Jaccard
-index:
+`data/books_metadata.json`. The legacy `/api/similarities` endpoint supplies
+the current map's pair scores using directional word-group occurrence
+coverage. It is separate from the top-five Jaccard graph described below.
 
 ```text
-similarity = common word groups / word groups present in both books
+similarity(source, target) =
+  target occurrences in families found in source / target's total occurrences
 ```
 
 The **Similarity threshold** slider shows only connections whose similarity is
@@ -96,6 +97,38 @@ To calculate a path, open **Parcours**, search for a target by title or author,
 select a result, adjust the comprehension threshold if needed, and select
 **Calculer le chemin**. Leave `USE_FAKE_DATA` unset or set it to `0` to use
 the real data service.
+
+## Top-five document graph API
+
+The document graph uses distinct word-family IDs and Jaccard similarity. Each
+book selects up to five other books with the highest positive similarity; an
+edge is kept if either book selects the other. There is no minimum similarity
+floor. Build its local artifact before calling these endpoints:
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+python scripts\build_document_graph.py
+```
+
+- `GET /api/document-graph` returns the symmetric top-five edges and their
+  Jaccard scores.
+- `GET /api/document-path/{target_id}` runs breadth-first search from the
+  learner's known word families. A document is an initial neighbor when at
+  least 80% of its distinct families are known. Already-read books are omitted
+  from the returned path.
+- `GET /api/document-path/{source_id}/{target_id}` finds the shortest path
+  between two documents. The source document is not repeated in the returned
+  list.
+
+The profile vocabulary is currently derived from read books using the
+`LearnerVocabulary` exposure threshold. The existing `/api/path/{target_id}`
+and `/api/similarities` endpoints remain unchanged. Rebuild the artifact after
+the corpus or word-family registry changes, then restart the server.
+
+The Jaccard score between two documents is the size of their family
+intersection divided by the size of their family union. The profile-to-book
+coverage threshold remains 80%; it is separate from document-to-document
+neighbor selection.
 
 ## Structure
 
