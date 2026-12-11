@@ -30,6 +30,9 @@ data/raw/gutenberg_books/*.txt
 !data/raw/gutenberg_books/book_2701.txt
 !data/raw/gutenberg_books/book_64317.txt
 
+# Generated document graph artifact
+/data/processed/document_graph.json
+
 
 # Local secrets and OS files
 .env

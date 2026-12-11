@@ -49,11 +49,16 @@
         padding: 8px 12px;
         cursor: pointer;
       }
+      #topk-graph-link {
+        color: #294d83;
+        font-size: 14px;
+      }
     </style>
   </head>
   <body>
     <div id="controls">
       <button id="view-toggle" type="button">View: person</button>
+      <a id="topk-graph-link" href="/document-graph.html">Graphe des livres</a>
       <label
         >Similarity threshold: <span id="val">50</span>
         <input type="range" id="seuil" min="0" max="100" step="0.1" value="50" />

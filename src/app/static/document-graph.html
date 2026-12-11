@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Graphe des livres — top 5 Jaccard</title>
+    <link rel="stylesheet" href="/css/document-graph.css" />
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  </head>
+  <body>
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">Vocabulary Acquisition Path Planner</p>
+        <h1>Graphe des livres</h1>
+        <p class="subtitle">
+          Chaque livre est relié à ses cinq voisins Jaccard les plus proches.
+          Les positions sont calculées au chargement puis restent fixes.
+        </p>
+      </div>
+      <a class="back-link" href="/ui-v2.html#exploration">Retour à l’exploration</a>
+    </header>
+
+    <section class="toolbar" aria-label="Commandes du graphe">
+      <div class="search-area">
+        <label for="book-search">Rechercher un livre</label>
+        <input
+          id="book-search"
+          type="search"
+          autocomplete="off"
+          placeholder="Titre ou identifiant…"
+          aria-controls="search-results"
+          aria-expanded="false"
+        />
+        <div id="search-results" class="search-results" role="listbox" hidden></div>
+      </div>
+      <button id="reset-view" class="secondary-button" type="button">
+        Vue d’ensemble
+      </button>
+      <p id="graph-status" class="graph-status" role="status" aria-live="polite">
+        Chargement du graphe…
+      </p>
+    </section>
+
+    <main class="graph-layout">
+      <section class="visual-panel" aria-label="Visualisation du graphe">
+        <div class="graph-legend">
+          <span>Similarité faible</span>
+          <span class="similarity-scale" aria-hidden="true"></span>
+          <span>forte</span>
+          <span class="zoom-hint">Molette pour zoomer · glisser le fond pour se déplacer</span>
+        </div>
+        <svg
+          id="book-graph"
+          viewBox="0 0 1600 1000"
+          role="img"
+          aria-label="Graphe fixe des similarités entre livres"
+        >
+          <title>Graphe des livres reliés par similarité Jaccard</title>
+        </svg>
+        <div id="graph-error" class="graph-error" role="alert" hidden></div>
+      </section>
+
+      <aside class="details-panel" aria-live="polite">
+        <div id="empty-details">
+          <p class="eyebrow">Exploration</p>
+          <h2>Sélectionne un livre</h2>
+          <p>
+            Clique sur un sommet ou recherche un titre. Ses voisins directs et
+            leurs scores Jaccard apparaîtront ici.
+          </p>
+          <p class="interaction-note">
+            Les sommets ne sont pas déplaçables. Tu peux zoomer et déplacer
+            l’ensemble du graphe.
+          </p>
+        </div>
+        <div id="book-details" hidden>
+          <p class="eyebrow">Livre sélectionné</p>
+          <h2 id="book-title"></h2>
+          <p id="book-author" class="book-author"></p>
+          <p id="book-id" class="book-id"></p>
+          <p id="neighbor-count" class="neighbor-count"></p>
+          <button id="reader-path-button" class="path-button" type="button">
+            Montrer le chemin depuis mon vocabulaire
+          </button>
+          <p id="reader-path-help" class="path-help">
+            Calcul depuis les livres lus. P indique le profil; les numéros suivent le chemin.
+          </p>
+          <p id="reader-path-status" class="path-status" role="status" aria-live="polite" hidden></p>
+          <ol id="reader-path-list" class="reader-path-list" hidden></ol>
+          <h3>Voisins directs</h3>
+          <ol id="neighbor-list" class="neighbor-list"></ol>
+        </div>
+      </aside>
+    </main>
+
+    <script src="/js/document-graph.js"></script>
+  </body>
+</html>

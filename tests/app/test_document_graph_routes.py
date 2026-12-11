@@ -1,0 +1,114 @@
+import json
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app.routes import pathhandler
+from vocabulary_acquisition_path_planner.models.media import Media
+from vocabulary_acquisition_path_planner.search.document_graph import (
+    DocumentGraph,
+)
+
+
+def _client_with_graph(tmp_path, monkeypatch):
+    books_path = tmp_path / "data" / "raw" / "gutenberg_books"
+    books_path.mkdir(parents=True)
+    for book_id in ("11", "98"):
+        (books_path / f"book_{book_id}.txt").write_text(
+            "placeholder",
+            encoding="utf-8",
+        )
+
+    history_path = tmp_path / "data" / "processed" / "reading_history.json"
+    history_path.parent.mkdir(parents=True)
+    history_path.write_text(
+        json.dumps({
+            "books": {
+                "book_11.txt": {"is_read": True},
+                "book_98.txt": {"is_read": False},
+            }
+        }),
+        encoding="utf-8",
+    )
+
+    known_families = {f"family-{index}" for index in range(80)}
+    target_families = known_families | {
+        f"target-only-{index}" for index in range(20)
+    }
+    media_by_name = {
+        "book_11.txt": Media({
+            family: 10 for family in known_families
+        }),
+        "book_98.txt": Media({
+            **{family: 1 for family in known_families},
+            **{family: 1 for family in target_families - known_families},
+        }),
+    }
+
+    monkeypatch.setattr(pathhandler, "BOOKS_PATH", books_path)
+    monkeypatch.setattr(pathhandler, "READING_HISTORY_PATH", history_path)
+
+    def fake_from_text_file(cls, file_path):
+        assert cls is Media
+        return media_by_name[Path(file_path).name]
+
+    monkeypatch.setattr(
+        pathhandler.Media,
+        "from_text_file",
+        classmethod(fake_from_text_file),
+    )
+    monkeypatch.setattr(
+        pathhandler,
+        "load_document_graph",
+        lambda: DocumentGraph({
+            "11": known_families,
+            "98": target_families,
+        }),
+    )
+
+    app = FastAPI()
+    app.include_router(pathhandler.router)
+    return TestClient(app)
+
+
+def test_document_graph_route_returns_top_five_edges(
+    tmp_path,
+    monkeypatch,
+):
+    with _client_with_graph(tmp_path, monkeypatch) as client:
+        response = client.get("/api/document-graph")
+
+    assert response.status_code == 200
+    assert response.json()["neighbor_limit"] == 5
+    assert response.json()["links"] == [
+        {
+            "source": "11",
+            "target": "98",
+            "similarity": pytest.approx(0.8),
+        }
+    ]
+
+
+def test_document_path_starts_from_profile_coverage_and_skips_read_books(
+    tmp_path,
+    monkeypatch,
+):
+    with _client_with_graph(tmp_path, monkeypatch) as client:
+        response = client.get("/api/document-path/98")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {"id": "98", "name": "book_98", "cost": 100}
+    ]
+
+
+def test_document_path_can_start_at_a_specific_document(tmp_path, monkeypatch):
+    with _client_with_graph(tmp_path, monkeypatch) as client:
+        response = client.get("/api/document-path/11/98")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {"id": "98", "name": "book_98", "cost": 100}
+    ]
