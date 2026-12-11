@@ -2,9 +2,12 @@ const svg = d3.select("svg");
 let width = svg.node().clientWidth;
 let height = svg.node().clientHeight;
 
+const ringLayer = svg.append("g").attr("class", "similarity-rings");
 const linkLayer = svg.append("g").attr("stroke", "#999");
 const nodeLayer = svg.append("g");
 
+const MAX_DISPLAYED_BOOKS = 20;
+const SIMILARITY_LEVELS = [0.95, 0.9, 0.8, 0.7, 0.5];
 let books = [];
 let nodes = [];
 let linkSel = null;
@@ -12,10 +15,26 @@ let nodeSel = null;
 let readBookIds = new Set();
 let directLinks = [];
 
+function getRingRadius(similarity) {
+  const maxRadius = Math.max(0, Math.min(width, height) / 2 - 50);
+  const innerRadius = maxRadius * 0.15;
+  const outerRadius = maxRadius * 0.9;
+  const position = (0.95 - similarity) / (0.95 - 0.5);
+  return Math.max(0, Math.min(maxRadius, innerRadius + position * (outerRadius - innerRadius)));
+}
+
+function createRadialForce() {
+  return d3.forceRadial(
+    d => d.kind === "user" ? 0 : getRingRadius(d.similarity),
+    width / 2,
+    height / 2
+  ).strength(d => d.kind === "user" ? 0 : 0.8);
+}
+
 const simulation = d3.forceSimulation(nodes)
-  .force("link", d3.forceLink().id(d => d.id).distance(d => 50 + (1 - d.similarity) * 250))
+  .force("link", d3.forceLink().id(d => d.id).distance(d => 50 + (1 - d.similarity) * 250).strength(0.05))
   .force("charge", d3.forceManyBody().strength(-30))
-  .force("center", d3.forceCenter(width / 2, height / 2))
+  .force("radial", createRadialForce())
   .on("tick", ticked);
 
 function getBookId(name) {
@@ -39,11 +58,20 @@ async function apiFetch(path) {
   throw new Error(`Unable to reach the API at ${path}`);
 }
 
+function randomSample(items, count) {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled.slice(0, count);
+}
+
 async function loadGraph() {
   try {
     const booksResponse = await apiFetch("/api/books");
     const booksData = await booksResponse.json();
-    books = booksData.books
+    books = randomSample(booksData.books
       .map(book => {
         const id = getBookId(book.name);
         return id === null ? null : {
@@ -51,7 +79,7 @@ async function loadGraph() {
           title: book.title,
         };
       })
-      .filter(book => book !== null);
+      .filter(book => book !== null), MAX_DISPLAYED_BOOKS);
 
     const readBooksResponse = await apiFetch("/api/read-books");
     const readBooksData = await readBooksResponse.json();
@@ -63,14 +91,23 @@ async function loadGraph() {
     );
 
     nodes = [
-      { id: "you", title: "Moi", kind: "user" },
+      { id: "you", title: "Moi", kind: "user", fx: width / 2, fy: height / 2 },
       ...books.map(book => ({
         ...book,
+        similarity: 0,
         kind: readBookIds.has(book.id) ? "read" : "book",
       })),
     ];
 
     await loadDirectLinks();
+    const similaritiesByBookId = new Map(
+      directLinks.map(link => [link.target, link.similarity])
+    );
+    nodes.forEach(node => {
+      if (node.kind !== "user") {
+        node.similarity = similaritiesByBookId.get(node.id);
+      }
+    });
     simulation.nodes(nodes);
     update();
   } catch (error) {
@@ -119,7 +156,33 @@ async function loadDirectLinks() {
   });
 }
 
+function drawSimilarityRings() {
+  const centerX = width / 2;
+  const centerY = height / 2;
+  ringLayer.selectAll("circle")
+    .data(SIMILARITY_LEVELS)
+    .join("circle")
+    .attr("cx", centerX)
+    .attr("cy", centerY)
+    .attr("r", getRingRadius)
+    .attr("fill", "none")
+    .attr("stroke", "#888")
+    .attr("stroke-width", 1)
+    .attr("stroke-dasharray", "4 4");
+
+  ringLayer.selectAll("text")
+    .data(SIMILARITY_LEVELS)
+    .join("text")
+    .attr("x", centerX)
+    .attr("y", threshold => centerY - getRingRadius(threshold) - 5)
+    .attr("text-anchor", "middle")
+    .attr("fill", "#555")
+    .attr("font-weight", "bold")
+    .text(threshold => `${Math.round(threshold * 100)} %`);
+}
+
 function update() {
+  drawSimilarityRings();
   const links = directLinks.map(link => ({ ...link }));
 
   linkSel = linkLayer.selectAll("line")
@@ -197,6 +260,7 @@ function ticked() {
 
 function drag(sim) {
   return d3.drag()
+    .filter((e, d) => d.kind !== "user")
     .on("start", (e, d) => { if (!e.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
     .on("drag", (e, d) => {
       const radius = d.kind === "user" ? 18 : d.kind === "read" ? 16 : 14;
@@ -209,8 +273,14 @@ function drag(sim) {
 window.addEventListener("resize", () => {
   width = svg.node().clientWidth;
   height = svg.node().clientHeight;
+  const userNode = nodes.find(node => node.kind === "user");
+  if (userNode) {
+    userNode.x = userNode.fx = width / 2;
+    userNode.y = userNode.fy = height / 2;
+  }
+  drawSimilarityRings();
   simulation
-    .force("center", d3.forceCenter(width / 2, height / 2))
+    .force("radial", createRadialForce())
     .alpha(0.3)
     .restart();
 });
