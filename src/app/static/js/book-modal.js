@@ -87,11 +87,13 @@
       book.description || "Aucune description disponible pour ce livre."
     ));
 
-    const link = el("a", "book-modal-link", "Voir sur Project Gutenberg");
-    link.href = `https://www.gutenberg.org/ebooks/${encodeURIComponent(book.id)}`;
-    link.target = "_blank";
-    link.rel = "noopener";
-    info.append(link);
+    if (book.gutenberg_id) {
+      const link = el("a", "book-modal-link", "Voir sur Project Gutenberg");
+      link.href = `https://www.gutenberg.org/ebooks/${encodeURIComponent(book.gutenberg_id)}`;
+      link.target = "_blank";
+      link.rel = "noopener";
+      info.append(link);
+    }
 
     body.replaceChildren(coverElement(book), info);
   }
