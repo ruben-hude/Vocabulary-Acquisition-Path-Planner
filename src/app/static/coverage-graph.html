@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Graphe directionnel — couverture du vocabulaire</title>
+    <link rel="stylesheet" href="/css/coverage-graph.css" />
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  </head>
+  <body>
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">Vocabulary Acquisition Path Planner</p>
+        <h1>Graphe directionnel</h1>
+        <p class="subtitle">
+          Chaque flèche A → B indique quelle part du vocabulaire de B est
+          couverte par A. Les cinq meilleures sorties de chaque livre sont
+          affichées. Sélectionne un livre cible pour chercher jusqu’à cinq
+          parcours depuis ton vocabulaire dans le graphe complet.
+        </p>
+      </div>
+      <a class="back-link" href="/index.html#profil">Retour au profil</a>
+    </header>
+
+    <section class="toolbar" aria-label="Commandes du graphe">
+      <div class="search-area">
+        <label for="book-search">Rechercher un livre</label>
+        <input
+          id="book-search"
+          type="search"
+          autocomplete="off"
+          placeholder="Titre ou identifiant…"
+          aria-controls="search-results"
+          aria-expanded="false"
+        />
+        <div id="search-results" class="search-results" role="listbox" hidden></div>
+      </div>
+      <button id="reset-view" class="secondary-button" type="button">
+        Vue d’ensemble
+      </button>
+      <p id="graph-status" class="graph-status" role="status" aria-live="polite">
+        Chargement du graphe…
+      </p>
+    </section>
+
+    <main class="graph-layout">
+      <section class="visual-panel" aria-label="Visualisation du graphe directionnel">
+        <div class="graph-legend">
+          <span>Couverture faible</span>
+          <span class="coverage-scale" aria-hidden="true"></span>
+          <span>forte</span>
+          <span class="zoom-hint">Molette pour zoomer · glisser le fond pour se déplacer</span>
+        </div>
+        <svg
+          id="coverage-graph"
+          viewBox="0 0 1600 1000"
+          role="img"
+          aria-label="Graphe orienté de couverture de vocabulaire entre livres"
+        >
+          <title>Transitions directionnelles de couverture de vocabulaire</title>
+          <defs>
+            <marker
+              id="coverage-arrow"
+              viewBox="0 -5 10 10"
+              refX="8"
+              refY="0"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto"
+              markerUnits="userSpaceOnUse"
+            >
+              <path d="M0,-5L10,0L0,5Z" fill="#435b78"></path>
+            </marker>
+          </defs>
+        </svg>
+        <div id="graph-error" class="graph-error" role="alert" hidden></div>
+      </section>
+
+      <aside class="details-panel" aria-live="polite">
+        <div id="empty-details">
+          <p class="eyebrow">Exploration directionnelle</p>
+          <h2>Sélectionne un livre</h2>
+          <p>
+            Clique sur un sommet ou recherche un titre. Les flèches sortantes
+            et entrantes ainsi que leurs couvertures apparaîtront ici.
+          </p>
+          <p class="interaction-note">
+            Une flèche A → B n’implique pas que B → A ait le même score.
+            La recherche de parcours utilise le graphe complet, pas seulement
+            les cinq flèches affichées.
+          </p>
+        </div>
+        <div id="book-details" hidden>
+          <p class="eyebrow">Livre sélectionné</p>
+          <h2 id="book-title"></h2>
+          <p id="book-author" class="book-author"></p>
+          <p id="book-id" class="book-id"></p>
+          <p id="transition-count" class="transition-count"></p>
+          <section class="profile-path-section" aria-label="Parcours depuis le profil">
+            <h3>Parcours depuis mon vocabulaire</h3>
+            <p class="path-help">
+              Le livre sélectionné sert de cible. Seuil minimal : 90 % ;
+              les livres déjà lus sont exclus.
+            </p>
+            <button id="profile-path-button" class="path-button" type="button">
+              Chercher un chemin vers ce livre
+            </button>
+            <p id="profile-path-status" class="path-status" role="status" aria-live="polite" hidden></p>
+            <ol id="profile-path-list" class="path-list" hidden></ol>
+          </section>
+          <h3>Couverture sortante</h3>
+          <ol id="outgoing-list" class="neighbor-list"></ol>
+          <h3>Couverture entrante</h3>
+          <ol id="incoming-list" class="neighbor-list"></ol>
+        </div>
+      </aside>
+    </main>
+
+    <script src="/js/coverage-graph.js"></script>
+  </body>
+</html>

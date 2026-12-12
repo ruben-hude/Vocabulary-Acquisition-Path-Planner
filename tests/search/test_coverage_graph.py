@@ -27,6 +27,28 @@ def test_coverage_graph_returns_k_shortest_paths_and_bottlenecks():
     ]
 
 
+def test_shortest_paths_from_profile_searches_all_starts_and_excludes_read_books():
+    graph = CoverageGraph({
+        "a": {"target": 0.95},
+        "b": {"target": 0.94},
+        "target": {"a": 0.91, "b": 0.92},
+    })
+
+    paths = graph.shortest_paths_from_profile(
+        {"a": 0.99, "b": 0.95, "target": 0.9},
+        "target",
+        k=2,
+        min_coverage=0.9,
+        excluded_book_ids=("a",),
+    )
+
+    assert [path.book_ids for path in paths] == [
+        ("target",),
+        ("b", "target"),
+    ]
+    assert [path.coverages for path in paths] == [(), (0.94,)]
+
+
 def test_coverage_graph_uses_directional_edges_and_skips_zero_coverage():
     graph = CoverageGraph({
         "a": {"b": 0.8, "c": 0},

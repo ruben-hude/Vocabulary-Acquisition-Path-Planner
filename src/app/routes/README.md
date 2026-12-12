@@ -94,10 +94,11 @@ Those changes are stored in `data/processed/reading_history.json`.
 Select **Modifier le profil** to update the displayed name; it is saved in
 `data/processed/profile.json`, and the profile icon uses the name's initial.
 
-To calculate a path, open **Parcours**, search for a target by title or author,
-select a result, adjust the comprehension threshold if needed, and select
-**Calculer le chemin**. Leave `USE_FAKE_DATA` unset or set it to `0` to use
-the real data service.
+To calculate a directional path from the learner profile, open
+`http://127.0.0.1:8000/coverage-graph.html`, select a target book from the graph
+or search, then choose **Chercher un chemin vers ce livre**. The page displays
+up to five paths at a 90% minimum-coverage floor and excludes books already
+marked as read.
 
 ## Top-five document graph API
 
@@ -121,28 +122,46 @@ python scripts\build_document_graph.py
   between two documents. The source document is not repeated in the returned
   list.
 
-The profile vocabulary is currently derived from read books using the
+The profile page also links to `coverage-graph.html`, which visualizes the
+directional coverage graph. `GET /api/coverage-graph` returns up to five
+highest-coverage outgoing edges per book; the displayed arrow `A → B` means
+that the score measures how much of B's vocabulary is covered by A. The
+reciprocal edge, if present, has its own score and direction.
+
+The profile vocabulary is derived from read books using the
 `LearnerVocabulary` exposure threshold. The existing `/api/path/{target_id}`
-and `/api/similarities` endpoints remain unchanged. Rebuild the artifact after
-the corpus or word-family registry changes, then restart the server.
+and `/api/similarities` endpoints remain unchanged.
 
 The Jaccard score between two documents is the size of their family
 intersection divided by the size of their family union. The profile-to-book
 coverage threshold remains 80%; it is separate from document-to-document
 neighbor selection.
 
-## Precomputed coverage paths
+## Directional coverage paths
 
-The main **Parcours** workflow uses an explicit source and target and does not
-consult reading history. `GET /api/coverage-path/{source_id}/{target_id}?k=5&min_coverage=0.9`
-returns up to five shortest routes in the precomputed directional coverage
-graph at `data/processed/coverage_graph.json`, together with each route's
-per-transition coverage and minimum coverage. Every edge must meet the optional
-`min_coverage` floor (0–1; default 0.9). Paths are ordered by number of
-transitions; zero-coverage pairs are not graph edges. Generate the pairwise
-matrix with `scripts/booksimilaritytoJSON.py`, then build the corpus-specific
-graph with `scripts/build_coverage_graph.py`. The graph is loaded once per
-server process and checked against its source files.
+The directional graph page selects a target and calculates paths from the
+learner's known vocabulary using
+`GET /api/coverage-path/{target_id}?k=5&min_coverage=0.9`. Profile-to-book
+coverage provides the possible first steps, and the search then follows the
+precomputed directed book graph. Each result includes its initial
+`profile_coverage`, book-to-book `coverages`, and overall minimum coverage.
+All transitions, including the initial profile transition, must meet the
+`min_coverage` floor (0–1; default 0.9). Paths are ordered by transition count.
+Books already marked as read are excluded from the start set and routes. The
+page highlights the selected path, including any transition not among the
+five outgoing edges shown for general graph exploration.
+
+The corpus media is loaded once per server process, and profile start scores
+are cached by the set of read books. Updating reading history produces a new
+profile score vector on its next path request. Rebuild the pairwise matrix with
+`scripts/booksimilaritytoJSON.py`, then build the corpus-specific graph with
+`scripts/build_coverage_graph.py`; restart the server after corpus or
+word-family registry changes.
+
+The existing **Parcours** page and
+`GET /api/coverage-path/{source_id}/{target_id}?k=5&min_coverage=0.9` remain
+available for explicit source-to-target searches. The graph artifact is
+`data/processed/coverage_graph.json`. Zero-coverage pairs are not graph edges.
 
 The legacy `GET /api/path/{target_id}` endpoint remains available for clients
 that need a learner-history-based search.

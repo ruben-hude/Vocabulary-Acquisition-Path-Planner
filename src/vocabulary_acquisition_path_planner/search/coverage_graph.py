@@ -63,6 +63,91 @@ class CoverageGraph:
         """Return up to ``k`` loopless paths, ordered by edge count."""
         if source_id not in self.scores or target_id not in self.scores:
             raise ValueError("source and target must be in the graph")
+        self._validate_search_options(k, min_coverage)
+        if source_id == target_id:
+            return (CoveragePath((source_id,), ()),)
+
+        paths = self._k_shortest_paths(
+            source_id,
+            target_id,
+            k,
+            min_coverage,
+            {},
+            set(),
+        )
+        return tuple(
+            CoveragePath(
+                book_ids=path,
+                coverages=tuple(
+                    self.scores[source][target]
+                    for source, target in zip(path, path[1:])
+                ),
+            )
+            for path in paths
+        )
+
+    def shortest_paths_from_profile(
+        self,
+        start_scores: Mapping[str, float],
+        target_id: str,
+        *,
+        k: int = 5,
+        min_coverage: float = 0.9,
+        excluded_book_ids: tuple[str, ...] = (),
+    ) -> tuple[CoveragePath, ...]:
+        """Return shortest paths from a virtual learner-profile source."""
+        if target_id not in self.scores:
+            raise ValueError("target must be in the graph")
+        self._validate_search_options(k, min_coverage)
+        if not isinstance(start_scores, Mapping):
+            raise ValueError("start_scores must be a mapping")
+        if isinstance(excluded_book_ids, str):
+            raise ValueError("excluded_book_ids must be an iterable of IDs")
+
+        excluded = set(excluded_book_ids)
+        if any(book_id not in self.scores for book_id in excluded):
+            raise ValueError("excluded book IDs must be in the graph")
+        if target_id in excluded:
+            return ()
+
+        profile_row = {}
+        for book_id, score in start_scores.items():
+            if (
+                book_id not in self.scores
+                or not isinstance(score, (int, float))
+                or isinstance(score, bool)
+                or not isfinite(score)
+                or not 0 <= score <= 1
+            ):
+                raise ValueError("start_scores contain an invalid entry")
+            if score > 0 and book_id not in excluded:
+                profile_row[book_id] = float(score)
+
+        profile_source_id = "__learner_profile__"
+        while profile_source_id in self.scores:
+            profile_source_id += "_"
+
+        paths = self._k_shortest_paths(
+            profile_source_id,
+            target_id,
+            k,
+            min_coverage,
+            {profile_source_id: profile_row},
+            excluded,
+        )
+        return tuple(
+            CoveragePath(
+                book_ids=path[1:],
+                coverages=tuple(
+                    self.scores[source][target]
+                    for source, target in zip(path[1:], path[2:])
+                ),
+            )
+            for path in paths
+        )
+
+    @staticmethod
+    def _validate_search_options(k: int, min_coverage: float) -> None:
         if not isinstance(k, int) or isinstance(k, bool) or k < 1:
             raise ValueError("k must be a positive integer")
         if (
@@ -72,15 +157,24 @@ class CoverageGraph:
             or not 0 <= min_coverage <= 1
         ):
             raise ValueError("min_coverage must be between 0 and 1")
-        if source_id == target_id:
-            return (CoveragePath((source_id,), ()),)
 
+    def _k_shortest_paths(
+        self,
+        source_id: str,
+        target_id: str,
+        k: int,
+        min_coverage: float,
+        additional_scores: Mapping[str, Mapping[str, float]],
+        excluded_book_ids: set[str],
+    ) -> tuple[tuple[str, ...], ...]:
         first_path = self._shortest_path(
             source_id,
             target_id,
             set(),
             set(),
             min_coverage,
+            additional_scores,
+            excluded_book_ids,
         )
         if first_path is None:
             return ()
@@ -108,6 +202,8 @@ class CoverageGraph:
                     blocked_nodes,
                     blocked_edges,
                     min_coverage,
+                    additional_scores,
+                    excluded_book_ids,
                 )
                 if spur_path is None:
                     continue
@@ -128,16 +224,7 @@ class CoverageGraph:
             accepted.append(next_path)
             accepted_set.add(next_path)
 
-        return tuple(
-            CoveragePath(
-                book_ids=path,
-                coverages=tuple(
-                    self.scores[source][target]
-                    for source, target in zip(path, path[1:])
-                ),
-            )
-            for path in accepted
-        )
+        return tuple(accepted)
 
     def _shortest_path(
         self,
@@ -146,18 +233,25 @@ class CoverageGraph:
         blocked_nodes: set[str],
         blocked_edges: set[tuple[str, str]],
         min_coverage: float,
+        additional_scores: Mapping[str, Mapping[str, float]],
+        excluded_book_ids: set[str],
     ) -> tuple[str, ...] | None:
         parents: dict[str, str | None] = {source_id: None}
         queue = deque([source_id])
 
         while queue:
             current_id = queue.popleft()
-            for neighbor_id in sorted(self.scores[current_id]):
+            current_scores = additional_scores.get(
+                current_id,
+                self.scores.get(current_id, {}),
+            )
+            for neighbor_id in sorted(current_scores):
                 if (
                     neighbor_id in parents
                     or neighbor_id in blocked_nodes
+                    or neighbor_id in excluded_book_ids
                     or (current_id, neighbor_id) in blocked_edges
-                    or self.scores[current_id][neighbor_id] < min_coverage
+                    or current_scores[neighbor_id] < min_coverage
                 ):
                     continue
                 parents[neighbor_id] = current_id

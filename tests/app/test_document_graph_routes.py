@@ -94,6 +94,47 @@ def test_document_graph_route_returns_top_five_edges(
     ]
 
 
+def test_coverage_graph_route_returns_top_five_directional_edges(
+    tmp_path,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        pathhandler,
+        "load_coverage_graph",
+        lambda: CoverageGraph({
+            "11": {
+                "12": 0.95,
+                "98": 0.84,
+                "13": 0.8,
+                "14": 0.75,
+                "15": 0.7,
+                "16": 0.65,
+            },
+            "12": {},
+            "13": {},
+            "14": {},
+            "15": {},
+            "16": {},
+            "98": {"11": 0.97},
+        }),
+    )
+
+    with _client_with_graph(tmp_path, monkeypatch) as client:
+        response = client.get("/api/coverage-graph")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["neighbor_limit"] == 5
+    assert payload["links"] == [
+        {"source": "11", "target": "12", "coverage": 0.95},
+        {"source": "11", "target": "98", "coverage": 0.84},
+        {"source": "11", "target": "13", "coverage": 0.8},
+        {"source": "11", "target": "14", "coverage": 0.75},
+        {"source": "11", "target": "15", "coverage": 0.7},
+        {"source": "98", "target": "11", "coverage": 0.97},
+    ]
+
+
 def test_document_path_starts_from_profile_coverage_and_skips_read_books(
     tmp_path,
     monkeypatch,
@@ -155,3 +196,73 @@ def test_coverage_path_uses_precomputed_scores_without_reading_history(
     assert lower_threshold_response.status_code == 200
     assert lower_threshold_response.json()["min_coverage"] == 0.8
     assert len(lower_threshold_response.json()["paths"]) == 2
+
+
+def test_profile_coverage_path_starts_from_known_vocabulary_and_caches_scores(
+    tmp_path,
+    monkeypatch,
+):
+    calls = []
+
+    def fake_from_text_file(cls, file_path):
+        assert cls is Media
+        calls.append(Path(file_path).name)
+        return {
+            "book_11.txt": Media({
+                f"family-{index}": 10 for index in range(80)
+            }),
+            "book_98.txt": Media({
+                **{f"family-{index}": 1 for index in range(80)},
+                **{f"target-only-{index}": 1 for index in range(20)},
+            }),
+        }[Path(file_path).name]
+
+    monkeypatch.setattr(
+        pathhandler,
+        "load_coverage_graph",
+        lambda: CoverageGraph({
+            "11": {"98": 0.95},
+            "98": {"11": 0.91},
+        }),
+    )
+
+    with _client_with_graph(tmp_path, monkeypatch) as client:
+        monkeypatch.setattr(
+            pathhandler.Media,
+            "from_text_file",
+            classmethod(fake_from_text_file),
+        )
+        response = client.get("/api/coverage-path/98?min_coverage=0.8")
+        repeated_response = client.get("/api/coverage-path/98?min_coverage=0.8")
+        history_path = (
+            tmp_path / "data" / "processed" / "reading_history.json"
+        )
+        history_path.write_text(
+            json.dumps({
+                "books": {
+                    "book_11.txt": {"is_read": False},
+                    "book_98.txt": {"is_read": True},
+                }
+            }),
+            encoding="utf-8",
+        )
+        updated_profile_response = client.get(
+            "/api/coverage-path/11?min_coverage=0.8"
+        )
+
+    expected = {
+        "target_id": "98",
+        "min_coverage": 0.8,
+        "paths": [{
+            "book_ids": ["98"],
+            "profile_coverage": 0.8,
+            "coverages": [],
+            "minimum_coverage": 0.8,
+        }],
+    }
+    assert response.status_code == 200
+    assert response.json() == expected
+    assert repeated_response.json() == expected
+    assert updated_profile_response.status_code == 200
+    assert updated_profile_response.json()["paths"] == []
+    assert sorted(calls) == ["book_11.txt", "book_98.txt"]

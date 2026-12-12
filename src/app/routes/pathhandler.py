@@ -171,6 +171,26 @@ def get_document_graph():
     }
 
 
+@router.get("/coverage-graph")
+def get_coverage_graph():
+    """Return each book's five strongest outgoing coverage transitions."""
+    graph = load_coverage_graph()
+    neighbor_limit = 5
+    links = [
+        {
+            "source": source_id,
+            "target": target_id,
+            "coverage": coverage,
+        }
+        for source_id in sorted(graph.scores)
+        for target_id, coverage in sorted(
+            graph.scores[source_id].items(),
+            key=lambda edge: (-edge[1], edge[0]),
+        )[:neighbor_limit]
+    ]
+    return {"neighbor_limit": neighbor_limit, "links": links}
+
+
 @router.get("/document-path/{target_id}")
 def get_document_path(target_id: str):
     """Return a shortest document path from the learner's known vocabulary."""
@@ -373,6 +393,116 @@ def get_coverage_paths(
                 "book_ids": path.book_ids,
                 "coverages": path.coverages,
                 "minimum_coverage": path.minimum_coverage,
+            }
+            for path in paths
+        ],
+    }
+
+
+def _read_book_ids(book_paths: dict[str, Path]) -> set[str]:
+    if not READING_HISTORY_PATH.is_file():
+        return set()
+
+    reading_history = json.loads(
+        READING_HISTORY_PATH.read_text(encoding="utf-8")
+    ).get("books", {})
+    return {
+        book_id
+        for book_id, book_path in book_paths.items()
+        if isinstance(reading_history.get(book_path.name), dict)
+        and reading_history[book_path.name].get("is_read") is True
+    }
+
+
+@lru_cache(maxsize=1)
+def _load_coverage_book_media(books_path: str) -> dict[str, Media]:
+    """Load corpus media once per book directory for profile scoring."""
+    directory = Path(books_path)
+    return {
+        path.stem.removeprefix("book_"): Media.from_text_file(path)
+        for path in sorted(directory.glob("book_*.txt"))
+    }
+
+
+@lru_cache(maxsize=32)
+def _profile_start_scores(
+    read_book_ids: tuple[str, ...],
+    books_path: str,
+) -> dict[str, float]:
+    """Cache profile-to-book coverage scores for each reading-history state."""
+    media_by_id = _load_coverage_book_media(books_path)
+    vocabulary = LearnerVocabulary()
+    for book_id in read_book_ids:
+        vocabulary.account_for_media(media_by_id[book_id])
+
+    scores = {}
+    for book_id, media in sorted(media_by_id.items()):
+        if book_id in read_book_ids:
+            continue
+        coverage = vocabulary.know_percentage(media)
+        if coverage > 0:
+            scores[book_id] = coverage
+    return scores
+
+
+@router.get("/coverage-path/{target_id}")
+def get_profile_coverage_paths(
+    target_id: str,
+    k: int = Query(default=5, ge=1, le=10),
+    min_coverage: float = Query(default=0.9, ge=0.0, le=1.0),
+):
+    """Return directional coverage paths from the learner profile to a target."""
+    book_paths = {
+        book_path.stem.removeprefix("book_"): book_path
+        for book_path in BOOKS_PATH.glob("book_*.txt")
+    }
+    if target_id not in book_paths:
+        raise HTTPException(status_code=404, detail="Target book not found")
+
+    graph = load_coverage_graph()
+    if target_id not in graph.scores:
+        raise HTTPException(
+            status_code=503,
+            detail="The target book is missing from the precomputed coverage graph.",
+        )
+
+    read_book_ids = _read_book_ids(book_paths)
+    if target_id in read_book_ids:
+        return {
+            "target_id": target_id,
+            "min_coverage": min_coverage,
+            "paths": [],
+        }
+
+    profile_scores = _profile_start_scores(
+        tuple(sorted(read_book_ids)),
+        str(BOOKS_PATH.resolve()),
+    )
+    try:
+        paths = graph.shortest_paths_from_profile(
+            profile_scores,
+            target_id,
+            k=k,
+            min_coverage=min_coverage,
+            excluded_book_ids=tuple(sorted(read_book_ids)),
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Precomputed book similarities are missing an endpoint.",
+        ) from error
+
+    return {
+        "target_id": target_id,
+        "min_coverage": min_coverage,
+        "paths": [
+            {
+                "book_ids": path.book_ids,
+                "profile_coverage": profile_scores[path.book_ids[0]],
+                "coverages": path.coverages,
+                "minimum_coverage": min(
+                    (profile_scores[path.book_ids[0]], *path.coverages),
+                ),
             }
             for path in paths
         ],
