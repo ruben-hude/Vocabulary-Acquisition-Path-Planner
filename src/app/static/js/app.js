@@ -53,6 +53,11 @@
     return e;
   }
 
+  // Rend un titre cliquable : ouvre la fenêtre de description du livre (js/book-modal.js)
+  function bookLink(element, bookId) {
+    return window.BookModal ? window.BookModal.attach(element, bookId) : element;
+  }
+
   async function getJSON(url) {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`${url} → erreur ${response.status}`);
@@ -76,7 +81,7 @@
     }
 
     details.replaceChildren(
-      el("h2", "exploration-book-title", book.name),
+      bookLink(el("h2", "exploration-book-title", book.name), book.id),
       ...metadata,
       el("p", "exploration-book-similarity",
         `Vocabulaire connu : ${(similarity * 100).toFixed(1)} %`)
@@ -236,11 +241,12 @@
       }
       const info = el("div", "livre-infos");
       info.append(
-        el("h3", "", b.title),
+        bookLink(el("h3", "", b.title), b.id),
         el("div", "auteur muted", `${b.author}  ·  ${b.level}`),
         el("div", "date muted", `Terminé le ${dateFR(b.completed_at)}`),
         el("span", "pill", `+ ${fmt(b.learned_words)} mots appris`)
       );
+      bookLink(cover, b.id);
       card.append(cover, info);
       return card;
     }));
@@ -259,7 +265,7 @@
       const item = el("article", "read-history-item");
       const info = el("div", "read-history-info");
       info.append(
-        el("strong", "", book.title),
+        bookLink(el("strong", "", book.title), book.id),
         el("span", "", book.author)
       );
       const meta = el("div", "read-history-meta");
@@ -277,7 +283,7 @@
     const marker = el("div", "repere", String(index + 1));
     const text = el("div", "etape-texte");
     text.append(
-      el("strong", "", step.title),
+      bookLink(el("strong", "", step.title), step.id),
       el("span", "", `${step.author}  ·  Coût : ${fmt(step.cost)} occurrences`)
     );
     const end = step.status === "target"
@@ -443,6 +449,7 @@
       steps: path.map((step, index) => {
         const book = booksById.get(String(step.id));
         return {
+          id: String(step.id),
           title: book?.title ?? step.name,
           author: book?.author ?? "Project Gutenberg",
           cost: step.cost,
