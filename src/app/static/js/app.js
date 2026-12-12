@@ -351,7 +351,7 @@
   }
 
   function createBookSearchResult(book, onSelect, isRead = null) {
-    const item = el("li");
+    const item = el("li", "book-info-row");
     const button = el("button", "book-search-result");
     button.type = "button";
     const readStatus = isRead === null ? "" : isRead ? "déjà marqué comme lu" : "non lu";
@@ -366,6 +366,7 @@
     }
     button.addEventListener("click", onSelect);
     item.append(button);
+    if (window.BookModal) item.append(window.BookModal.infoButton(book.id, book.title));
     return item;
   }
 
