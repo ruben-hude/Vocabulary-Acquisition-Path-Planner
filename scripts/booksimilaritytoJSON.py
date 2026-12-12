@@ -118,12 +118,27 @@ def check_book_ids(books: dict, books_by_id: dict[int, Media]) -> None:
 
     print(f"{len(metadata_ids)} IDs correspondent.")
 
+
+def metadata_for_local_books(
+    metadata: dict[str, object],
+    books_by_id: dict[int, Media],
+) -> dict[str, object]:
+    """Keep metadata for downloaded texts; reject downloaded books with no metadata."""
+    local_metadata = {
+        book_id: details
+        for book_id, details in metadata.items()
+        if int(book_id) in books_by_id
+    }
+    check_book_ids(local_metadata, books_by_id)
+    return local_metadata
+
+
 if __name__ == "__main__":
     with open(METADATA_PATH, "r", encoding="utf-8") as metadata_file:
-        books = json.load(metadata_file)
-    Books = load_books_by_id()
-    check_book_ids(books, Books)
-    similarity_dict = build_book_similarity_json(books, Books)
+        metadata = json.load(metadata_file)
+    books_by_id = load_books_by_id()
+    books = metadata_for_local_books(metadata, books_by_id)
+    similarity_dict = build_book_similarity_json(books, books_by_id)
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(OUTPUT_PATH, "w", encoding="utf-8") as output_file:
         json.dump(similarity_dict, output_file, ensure_ascii=False, indent=2)

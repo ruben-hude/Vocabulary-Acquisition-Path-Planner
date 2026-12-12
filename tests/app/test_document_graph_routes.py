@@ -10,6 +10,9 @@ from vocabulary_acquisition_path_planner.models.media import Media
 from vocabulary_acquisition_path_planner.search.document_graph import (
     DocumentGraph,
 )
+from vocabulary_acquisition_path_planner.search.coverage_graph import (
+    CoverageGraph,
+)
 
 
 def _client_with_graph(tmp_path, monkeypatch):
@@ -112,3 +115,43 @@ def test_document_path_can_start_at_a_specific_document(tmp_path, monkeypatch):
     assert response.json() == [
         {"id": "98", "name": "book_98", "cost": 100}
     ]
+
+
+def test_coverage_path_uses_precomputed_scores_without_reading_history(
+    tmp_path,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        pathhandler,
+        "load_coverage_graph",
+        lambda: CoverageGraph({
+            "11": {"98": 0.84, "12": 0.95},
+            "12": {"98": 0.92},
+            "98": {},
+        }),
+    )
+
+    with _client_with_graph(tmp_path, monkeypatch) as client:
+        books_path = tmp_path / "data" / "raw" / "gutenberg_books"
+        (books_path / "book_12.txt").write_text("placeholder", encoding="utf-8")
+        response = client.get("/api/coverage-path/11/98?k=2")
+        lower_threshold_response = client.get(
+            "/api/coverage-path/11/98?k=2&min_coverage=0.8"
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "source_id": "11",
+        "target_id": "98",
+        "min_coverage": 0.9,
+        "paths": [
+            {
+                "book_ids": ["11", "12", "98"],
+                "coverages": [0.95, 0.92],
+                "minimum_coverage": 0.92,
+            },
+        ],
+    }
+    assert lower_threshold_response.status_code == 200
+    assert lower_threshold_response.json()["min_coverage"] == 0.8
+    assert len(lower_threshold_response.json()["paths"]) == 2

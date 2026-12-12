@@ -238,7 +238,7 @@
 <!-- ======================= PAGE PARCOURS ======================= -->
 <section class="page" id="parcours" aria-label="Parcours">
   <h1 class="page-title">Parcours</h1>
-  <p class="page-subtitle">Choisissez une cible, testez votre vocabulaire initial et observez le chemin calculé</p>
+  <p class="page-subtitle">Choisissez un livre de départ et une cible ; l’historique de lecture n’intervient pas</p>
   <a class="chip-vocab" href="#profil" style="text-decoration:none" title="Retour au profil">Niveau B2  ·  3 200 mots connus  ·  Objectif : Pride and Prejudice</a>
 
   <div class="card workflow">
@@ -246,17 +246,25 @@
       <div class="card-title">Calculer un parcours de lecture</div>
     </div>
     <div class="workflow-controls">
+      <label for="source-book-search">Livre de départ
+        <input id="source-book-search" type="search" placeholder="Rechercher par titre ou auteur" autocomplete="off" aria-controls="source-book-results" aria-describedby="source-book-search-status" disabled>
+      </label>
       <label for="target-book-search">Livre cible
         <input id="target-book-search" type="search" placeholder="Rechercher par titre ou auteur" autocomplete="off" aria-controls="target-book-results" aria-describedby="target-book-search-status" disabled>
       </label>
-      <label for="path-threshold">Compréhension minimale <span class="threshold-value"><output id="threshold-value">75</output> %</span>
-        <input id="path-threshold" type="range" min="0" max="100" step="1" value="75">
+      <label for="path-count">Parcours à proposer
+        <input id="path-count" type="number" min="1" max="10" step="1" value="5">
+      </label>
+      <label for="path-threshold">Couverture minimale (%)
+        <input id="path-threshold" type="number" min="0" max="100" step="1" value="90">
       </label>
       <button class="btn-filled" id="calculate-path" type="button">Calculer le chemin</button>
     </div>
+    <p class="book-search-status" id="source-book-search-status" role="status" aria-live="polite">Chargement des livres…</p>
+    <ul class="book-search-results" id="source-book-results" aria-label="Résultats de recherche pour le livre de départ" hidden></ul>
     <p class="book-search-status" id="target-book-search-status" role="status" aria-live="polite">Chargement des livres…</p>
     <ul class="book-search-results" id="target-book-results" aria-label="Résultats de recherche pour le livre cible" hidden></ul>
-    <p class="workflow-status" id="path-status" role="status" aria-live="polite">Choisis un livre cible puis lance le calcul.</p>
+    <p class="workflow-status" id="path-status" role="status" aria-live="polite">Choisis un livre de départ et une cible puis lance le calcul.</p>
     <div class="workflow-results" id="path-results" aria-live="polite"></div>
   </div>
 
@@ -407,10 +415,10 @@
 
   <div class="card read-state-card">
     <div>
-      <div class="surtitre">Vocabulaire initial</div>
-      <div class="card-title" style="margin-top:8px">Ajouter ou retirer un livre</div>
+      <div class="surtitre">Historique de lecture</div>
+      <div class="card-title" style="margin-top:8px">Marquer un livre comme lu</div>
     </div>
-    <p class="help">Marquer un livre comme lu ajoute son vocabulaire à l’état initial. Tu peux annuler le marquage à tout moment.</p>
+    <p class="help">Gère ici ton historique de lecture. Les parcours source-cible sont calculés indépendamment de ces marquages.</p>
     <label for="read-book-search">Rechercher par titre ou auteur
       <input id="read-book-search" type="search" placeholder="Ex. Jane Austen" autocomplete="off" aria-controls="read-book-results" aria-describedby="read-book-search-status" disabled>
     </label>

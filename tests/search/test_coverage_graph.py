@@ -1,0 +1,88 @@
+import pytest
+
+from vocabulary_acquisition_path_planner.search.coverage_graph import (
+    CoverageGraph,
+)
+
+
+def test_coverage_graph_returns_k_shortest_paths_and_bottlenecks():
+    graph = CoverageGraph({
+        "a": {"b": 0.8, "c": 0.7, "d": 0.9},
+        "b": {"d": 0.6},
+        "c": {"d": 0.75},
+        "d": {},
+    })
+
+    paths = graph.shortest_paths("a", "d", k=3, min_coverage=0.0)
+
+    assert [path.book_ids for path in paths] == [
+        ("a", "d"),
+        ("a", "b", "d"),
+        ("a", "c", "d"),
+    ]
+    assert [path.minimum_coverage for path in paths] == [
+        0.9,
+        0.6,
+        0.7,
+    ]
+
+
+def test_coverage_graph_uses_directional_edges_and_skips_zero_coverage():
+    graph = CoverageGraph({
+        "a": {"b": 0.8, "c": 0},
+        "b": {},
+        "c": {"a": 0.9},
+    })
+
+    assert graph.shortest_paths(
+        "a",
+        "b",
+        min_coverage=0.8,
+    )[0].book_ids == ("a", "b")
+    assert graph.shortest_paths("b", "a") == ()
+    assert graph.shortest_paths("a", "c") == ()
+
+
+def test_coverage_graph_returns_empty_path_when_source_is_target():
+    graph = CoverageGraph({"a": {}})
+
+    path = graph.shortest_paths("a", "a")[0]
+
+    assert path.book_ids == ("a",)
+    assert path.minimum_coverage == 1
+
+
+def test_coverage_graph_filters_paths_below_minimum_coverage():
+    graph = CoverageGraph({
+        "a": {"b": 0.88, "c": 0.91, "d": 0.85},
+        "b": {"e": 0.99},
+        "c": {"e": 0.92},
+        "d": {"e": 0.99},
+        "e": {},
+    })
+
+    paths = graph.shortest_paths("a", "e", k=5, min_coverage=0.9)
+
+    assert [path.book_ids for path in paths] == [("a", "c", "e")]
+    assert paths[0].minimum_coverage == 0.91
+
+
+@pytest.mark.parametrize("k", [0, -1, 1.5, True])
+def test_coverage_graph_requires_positive_integer_k(k):
+    graph = CoverageGraph({"a": {}, "b": {}})
+
+    with pytest.raises(ValueError, match="k must be a positive integer"):
+        graph.shortest_paths("a", "b", k=k)
+
+
+@pytest.mark.parametrize("min_coverage", [-0.1, 1.1, float("nan"), True])
+def test_coverage_graph_rejects_invalid_minimum_coverage(min_coverage):
+    graph = CoverageGraph({"a": {}, "b": {}})
+
+    with pytest.raises(ValueError, match="min_coverage"):
+        graph.shortest_paths("a", "b", min_coverage=min_coverage)
+
+
+def test_coverage_graph_rejects_invalid_scores():
+    with pytest.raises(ValueError, match="invalid edge"):
+        CoverageGraph({"a": {"b": 1.1}, "b": {}})

@@ -131,6 +131,22 @@ intersection divided by the size of their family union. The profile-to-book
 coverage threshold remains 80%; it is separate from document-to-document
 neighbor selection.
 
+## Precomputed coverage paths
+
+The main **Parcours** workflow uses an explicit source and target and does not
+consult reading history. `GET /api/coverage-path/{source_id}/{target_id}?k=5&min_coverage=0.9`
+returns up to five shortest routes in the precomputed directional coverage
+graph at `data/processed/coverage_graph.json`, together with each route's
+per-transition coverage and minimum coverage. Every edge must meet the optional
+`min_coverage` floor (0–1; default 0.9). Paths are ordered by number of
+transitions; zero-coverage pairs are not graph edges. Generate the pairwise
+matrix with `scripts/booksimilaritytoJSON.py`, then build the corpus-specific
+graph with `scripts/build_coverage_graph.py`. The graph is loaded once per
+server process and checked against its source files.
+
+The legacy `GET /api/path/{target_id}` endpoint remains available for clients
+that need a learner-history-based search.
+
 ## Structure
 
 - `main.py`: main FastAPI application.

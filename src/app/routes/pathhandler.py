@@ -15,6 +15,7 @@ from vocabulary_acquisition_path_planner.search.document_graph import (
 )
 from vocabulary_acquisition_path_planner.search.path_finder import PathFinder
 from app.services.precomputed_document_graph import load_document_graph
+from app.services.precomputed_coverage_graph import load_coverage_graph
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 BOOKS_PATH = PROJECT_ROOT / "data" / "raw" / "gutenberg_books" # Path to the folder containing the books
@@ -330,6 +331,53 @@ def get_similarity(
         "target": str(book2_path.relative_to(PROJECT_ROOT)),
         "similar_percent": similar_percent,
     }
+
+@router.get("/coverage-path/{source_id}/{target_id}")
+def get_coverage_paths(
+    source_id: str,
+    target_id: str,
+    k: int = Query(default=5, ge=1, le=10),
+    min_coverage: float = Query(default=0.9, ge=0.0, le=1.0),
+):
+    """Return up to k shortest paths meeting the requested coverage floor."""
+    book_paths = {
+        book_path.stem.removeprefix("book_"): book_path
+        for book_path in BOOKS_PATH.glob("book_*.txt")
+    }
+    if source_id not in book_paths or target_id not in book_paths:
+        raise HTTPException(
+            status_code=404,
+            detail="Source or target book not found",
+        )
+
+    graph = load_coverage_graph()
+    try:
+        paths = graph.shortest_paths(
+            source_id,
+            target_id,
+            k=k,
+            min_coverage=min_coverage,
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Precomputed book similarities are missing an endpoint.",
+        ) from error
+
+    return {
+        "source_id": source_id,
+        "target_id": target_id,
+        "min_coverage": min_coverage,
+        "paths": [
+            {
+                "book_ids": path.book_ids,
+                "coverages": path.coverages,
+                "minimum_coverage": path.minimum_coverage,
+            }
+            for path in paths
+        ],
+    }
+
 
 @router.get("/path/{target_id}")
 def get_path(

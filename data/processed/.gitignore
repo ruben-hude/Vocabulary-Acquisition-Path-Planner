@@ -1,2 +1,5 @@
 #Ignore the reading_history for the user to be personal
 reading_history.json
+
+# Locally generated graph artifact
+coverage_graph.json

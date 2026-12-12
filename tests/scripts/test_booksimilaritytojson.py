@@ -7,6 +7,7 @@ from scripts.booksimilaritytoJSON import (
     METADATA_PATH,
     build_book_similarity_json,
     check_book_ids,
+    metadata_for_local_books,
     similarity_id,
 )
 from vocabulary_acquisition_path_planner.models.media import Media
@@ -57,3 +58,14 @@ def test_similarity_matrix_contains_both_directions_without_self_pairs():
 def test_check_book_ids_rejects_text_without_metadata():
     with pytest.raises(ValueError, match="Fichiers texte sans ID"):
         check_book_ids({"1": {}}, {1: Media(), 2: Media()})
+
+
+def test_similarity_build_uses_metadata_for_downloaded_texts_only():
+    metadata = {
+        "1": {"title": "Downloaded"},
+        "2": {"title": "Not downloaded"},
+    }
+
+    assert metadata_for_local_books(metadata, {1: Media()}) == {
+        "1": {"title": "Downloaded"}
+    }

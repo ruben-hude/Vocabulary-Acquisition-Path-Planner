@@ -5,13 +5,14 @@
     readBooks: "/api/read-books",
     books: "/api/books",
     book: "/api/book",
-    path: "/api/path",
+    path: "/api/coverage-path",
   };
 
   let booksById = new Map();
   let currentProfile = null;
   let currentTargetTitle = "aucun";
   let readBookIds = new Set();
+  let selectedSourceBookId = "";
   let selectedTargetBookId = "";
   let selectedReadBookId = "";
   let selectedExplorationBookId = "";
@@ -25,7 +26,6 @@
     January: "janvier", February: "février", March: "mars", April: "avril", May: "mai", June: "juin",
     July: "juillet", August: "août", September: "septembre", October: "octobre", November: "novembre", December: "décembre",
   };
-  const PATH_TYPES = { progressive: "progressif", shortest: "le plus court", gentlest: "le plus doux" };
   const STEP_CLASS = { read: "done", in_progress: "current", upcoming: "", target: "cible" };
   const STEP_LABEL = { read: "Lu", in_progress: "En cours", upcoming: "À venir" };
 
@@ -278,7 +278,13 @@
     const text = el("div", "etape-texte");
     text.append(
       el("strong", "", step.title),
-      el("span", "", `${step.author}  ·  Coût : ${fmt(step.cost)} occurrences`)
+      el(
+        "span",
+        "",
+        step.coverage === null
+          ? `${step.author}  ·  Livre de départ`
+          : `${step.author}  ·  Couverture depuis l’étape précédente : ${(step.coverage * 100).toFixed(1)} %`
+      )
     );
     const end = step.status === "target"
       ? el("span", "tag-cible", "Livre cible")
@@ -292,38 +298,66 @@
     const pathSteps = path?.steps ?? [];
     if (!path) {
       card.querySelector("h2").textContent = "Aucun parcours calculé";
-      card.querySelector(".meta").textContent = "Choisis une cible dans la page Parcours.";
+      card.querySelector(".meta").textContent = "Choisis un livre de départ et une cible.";
       card.querySelector(".prog-labels span:last-child").textContent = "—";
       card.querySelector(".barre > div").style.width = "0%";
       card.querySelector(".etapes").replaceChildren();
       return;
     }
 
-    const beforeTarget = pathSteps.filter(s => s.status !== "target");
-    const done = beforeTarget.filter(s => s.status === "read").length;
-
-    card.querySelector("h2").textContent = `Vers ${path.target_title}`;
+    const edgeCount = Math.max(0, pathSteps.length - 1);
+    card.querySelector("h2").textContent =
+      `De ${path.source_title} vers ${path.target_title}`;
     card.querySelector(".meta").textContent =
-      `Chemin ${PATH_TYPES[path.path_type] ?? path.path_type}  ·  ${beforeTarget.length} livres avant la cible`;
-    card.querySelector(".prog-labels span:last-child").textContent = `${done} / ${beforeTarget.length} livres`;
+      `${edgeCount} transition${edgeCount === 1 ? "" : "s"}  ·  couverture minimale ${(path.minimum_coverage * 100).toFixed(1)} %`;
+    card.querySelector(".prog-labels span:last-child").textContent =
+      `${(path.minimum_coverage * 100).toFixed(1)} %`;
+    card.querySelector(".prog-labels span:first-child").textContent =
+      "Couverture minimale";
     card.querySelector(".barre > div").style.width =
-      (beforeTarget.length ? (100 * done) / beforeTarget.length : 0) + "%";
+      `${path.minimum_coverage * 100}%`;
 
     card.querySelector(".etapes").replaceChildren(
       ...pathSteps.map(createPathStep)
     );
   }
 
-  function renderWorkflowSteps(steps) {
-    document.querySelector("#path-results").replaceChildren(
-      ...steps.map(createPathStep)
-    );
+  function renderWorkflowSteps(paths, sourceId, targetId) {
+    const results = document.querySelector("#path-results");
+    results.replaceChildren(...paths.map((path, index) => {
+      const button = el("button", "path-candidate");
+      button.type = "button";
+      button.setAttribute("aria-pressed", "false");
+      const hops = Math.max(0, path.book_ids.length - 1);
+      button.append(
+        el("strong", "", `Parcours ${index + 1} · ${hops} transition${hops === 1 ? "" : "s"}`),
+        el("span", "", `Seuil minimal : ${(path.minimum_coverage * 100).toFixed(1)} %`)
+      );
+      button.addEventListener("click", () => {
+        results.querySelectorAll(".path-candidate").forEach(candidate =>
+          candidate.setAttribute("aria-pressed", String(candidate === button))
+        );
+        const model = makePathModel(path, sourceId, targetId);
+        renderPath(model);
+        setPathStatus(
+          `Parcours ${index + 1} sélectionné · couverture minimale ${(path.minimum_coverage * 100).toFixed(1)} %.`
+        );
+      });
+      return button;
+    }));
+
+    if (paths.length > 0) {
+      results.querySelector(".path-candidate").click();
+    }
   }
 
   function populateBookControls(catalog, readBooks) {
     booksById = new Map(catalog.map(book => [String(book.id), book]));
     readBookIds = new Set(readBooks.map(book => normalizeBookId(book.id)));
 
+    document.querySelector("#source-book-search").disabled = false;
+    document.querySelector("#source-book-search-status").textContent =
+      "Saisis un titre ou un auteur pour rechercher.";
     document.querySelector("#target-book-search").disabled = false;
     document.querySelector("#target-book-search-status").textContent =
       "Saisis un titre ou un auteur pour rechercher.";
@@ -394,13 +428,27 @@
     }
   }
 
+  function clearPathResults() {
+    renderPath(null);
+    document.querySelector("#path-results").replaceChildren();
+  }
+
+  function selectSourceBook(book) {
+    selectedSourceBookId = String(book.id);
+    document.querySelector("#source-book-results").hidden = true;
+    document.querySelector("#source-book-search-status").textContent =
+      `Livre de départ sélectionné : ${book.title} — ${book.author}.`;
+    clearPathResults();
+    setPathStatus("Clique sur « Calculer le chemin » pour lancer la recherche.");
+    document.querySelector("#calculate-path").focus();
+  }
+
   function selectTargetBook(book) {
     selectedTargetBookId = String(book.id);
     document.querySelector("#target-book-results").hidden = true;
     document.querySelector("#target-book-search-status").textContent =
       `Livre cible sélectionné : ${book.title} — ${book.author}.`;
-    renderPath(null);
-    renderWorkflowSteps([]);
+    clearPathResults();
     setPathStatus("Clique sur « Calculer le chemin » pour lancer le calcul.");
     document.querySelector("#calculate-path").focus();
   }
@@ -431,22 +479,24 @@
     button.disabled = false;
     button.textContent = isRead ? "Annuler le marquage" : "Marquer comme lu";
     status.textContent = `${book.title} : ${isRead
-      ? "ce livre fait partie du vocabulaire initial."
-      : "ce livre n’est pas encore inclus dans le vocabulaire initial."}`;
+      ? "ce livre est marqué comme lu dans l’historique."
+      : "ce livre n’est pas marqué comme lu."}`;
   }
 
-  function makePathModel(path, targetId) {
+  function makePathModel(path, sourceId, targetId) {
+    const source = booksById.get(sourceId);
     const target = booksById.get(targetId);
     return {
+      source_title: source?.title ?? `book_${sourceId}`,
       target_title: target?.title ?? `book_${targetId}`,
-      path_type: "shortest",
-      steps: path.map((step, index) => {
-        const book = booksById.get(String(step.id));
+      minimum_coverage: path.minimum_coverage,
+      steps: path.book_ids.map((bookId, index) => {
+        const book = booksById.get(String(bookId));
         return {
-          title: book?.title ?? step.name,
+          title: book?.title ?? `book_${bookId}`,
           author: book?.author ?? "Project Gutenberg",
-          cost: step.cost,
-          status: index === path.length - 1
+          coverage: index === 0 ? null : path.coverages[index - 1],
+          status: index === path.book_ids.length - 1
             ? "target"
             : index === 0
               ? "in_progress"
@@ -463,42 +513,62 @@
   }
 
   async function calculatePath() {
+    const sourceId = selectedSourceBookId;
     const targetId = selectedTargetBookId;
+    if (!sourceId) {
+      setPathStatus("Choisis d’abord un livre de départ.", true);
+      return;
+    }
     if (!targetId) {
       setPathStatus("Choisis d’abord un livre cible.", true);
       return;
     }
 
     const button = document.querySelector("#calculate-path");
-    const threshold = Number(document.querySelector("#path-threshold").value) / 100;
+    const k = Number(document.querySelector("#path-count").value);
+    if (!Number.isInteger(k) || k < 1 || k > 10) {
+      setPathStatus("Le nombre de parcours doit être compris entre 1 et 10.", true);
+      return;
+    }
+    const minCoveragePercent = Number(
+      document.querySelector("#path-threshold").value
+    );
+    if (
+      !Number.isFinite(minCoveragePercent) ||
+      minCoveragePercent < 0 ||
+      minCoveragePercent > 100
+    ) {
+      setPathStatus("La couverture minimale doit être comprise entre 0 et 100 %.", true);
+      return;
+    }
+    const minCoverage = minCoveragePercent / 100;
     button.disabled = true;
-    setPathStatus("Calcul du chemin en cours…");
+    setPathStatus("Recherche des parcours sur le graphe pré-calculé…");
 
     try {
       const response = await fetch(
-        `${API.path}/${encodeURIComponent(targetId)}?comprehension_threshold=${threshold}`
+        `${API.path}/${encodeURIComponent(sourceId)}/${encodeURIComponent(targetId)}?k=${k}&min_coverage=${minCoverage}`
       );
       const result = await response.json();
       if (!response.ok) {
         throw new Error(result.detail || `Erreur ${response.status}`);
       }
-      if (!Array.isArray(result)) {
+      if (!Array.isArray(result.paths)) {
         throw new Error("Réponse inattendue de l’API de parcours.");
       }
 
-      renderWorkflowSteps([]);
-      if (result.length === 0) {
-        renderPath(null);
-        setPathStatus(readBookIds.has(targetId)
-          ? "La cible est déjà marquée comme lue : aucun livre n’est à ajouter."
-          : "Aucun chemin trouvé pour cette cible et ce seuil.");
+      if (result.paths.length === 0) {
+        clearPathResults();
+        setPathStatus(
+          `Aucun chemin ne respecte le seuil de couverture minimale de ${minCoveragePercent} %.`
+        );
         return;
       }
 
-      const path = makePathModel(result, targetId);
-      renderPath(path);
-      renderWorkflowSteps(path.steps);
-      setPathStatus(`${result.length} livre${result.length > 1 ? "s" : ""} dans le chemin calculé.`);
+      renderWorkflowSteps(result.paths, sourceId, targetId);
+      setPathStatus(
+        `${result.paths.length} parcours trouvé${result.paths.length === 1 ? "" : "s"} ; sélectionne celui qui te convient.`
+      );
     } catch (error) {
       console.error("Unable to calculate the reading path:", error);
       setPathStatus(`Échec du calcul : ${error.message}`, true);
@@ -533,19 +603,13 @@
         getJSON(API.readBooks),
       ]);
       readBookIds = new Set(readBooks.map(book => normalizeBookId(book.id)));
-      const targetId = selectedTargetBookId;
-      const target = booksById.get(targetId);
+      const target = booksById.get(selectedTargetBookId);
       renderProfile(profile, target?.title ?? "aucun");
       renderReadBooks(readBooks);
       renderReadHistory(readBooks);
       updateReadBookAction();
-      document.querySelector("#read-state-status").textContent = result.is_read
-        ? "Livre marqué comme lu ; son vocabulaire sera pris en compte."
-        : "Marquage annulé ; le vocabulaire de ce livre ne sera plus initial.";
-
-      if (targetId) {
-        await calculatePath();
-      }
+      document.querySelector("#read-state-status").textContent =
+        `${result.is_read ? "Livre marqué comme lu" : "Marquage annulé"} ; les parcours source-cible ne dépendent pas de l’historique.`;
     } catch (error) {
       console.error("Unable to update the reading state:", error);
       document.querySelector("#read-state-status").textContent =
@@ -576,10 +640,20 @@
     }
   }
 
+  document.querySelector("#source-book-search").addEventListener("input", event => {
+    selectedSourceBookId = "";
+    clearPathResults();
+    setPathStatus("Choisis un livre de départ puis lance le calcul.");
+    renderBookSearchResults(
+      event.target.value,
+      "source-book-results",
+      "source-book-search-status",
+      selectSourceBook
+    );
+  });
   document.querySelector("#target-book-search").addEventListener("input", event => {
     selectedTargetBookId = "";
-    renderPath(null);
-    renderWorkflowSteps([]);
+    clearPathResults();
     setPathStatus("Choisis un livre cible puis lance le calcul.");
     renderBookSearchResults(
       event.target.value,
@@ -605,10 +679,6 @@
   window.addEventListener("hashchange", () => {
     if (location.hash === "#modifier-profil") prepareProfileEditor();
   });
-  document.querySelector("#path-threshold").addEventListener("input", event => {
-    document.querySelector("#threshold-value").textContent = event.target.value;
-  });
-
   window.addEventListener("message", event => {
     const iframe = document.querySelector("#exploration .exploration-map iframe");
     if (
