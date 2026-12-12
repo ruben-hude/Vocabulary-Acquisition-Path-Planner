@@ -75,3 +75,23 @@ Scans available books in `data/raw/gutenberg_books/` to find a source and target
   ```bash
   PYTHONPATH=src python3 scripts/find_non_obvious_book_path.py
   ```
+
+---
+
+### 4. `enrich_book_details.py`
+Adds the Project Gutenberg number (`gutenberg_id`), a back-cover description
+(`description`) and a cover link (`cover_url`) to each book in
+`data/books_metadata.json`. The Gutenberg number is found with the Gutenberg
+catalog (`pg_catalog.csv`), because the Hugging Face IDs do not always match
+Gutenberg; the description and cover come from each book's RDF record on
+gutenberg.org. Only books without a `gutenberg_id` are processed, so run it
+again after `build_library.py` downloads new books. An internet connection is
+required.
+
+The web application uses these fields in the window that opens when a book
+title is clicked (`/api/book-info/{id}`).
+
+* **Usage Example:**
+  ```bash
+  python3 scripts/enrich_book_details.py
+  ```

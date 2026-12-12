@@ -33,6 +33,17 @@ MONTH_NAMES = [
 ]
 
 
+def _cover_url(book_id: str) -> str | None:
+    """Lien vers la couverture du livre, lu dans data/books_metadata.json."""
+    metadata_path = PROJECT_ROOT / "data" / "books_metadata.json"
+    try:
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return None
+    numeric_id = book_id.removeprefix("book_").removesuffix(".txt")
+    return (metadata.get(numeric_id) or {}).get("cover_url")
+
+
 def _estimate_cefr_level(known_words_count: int) -> str:
     """Estime le niveau CECRL selon le nombre de groupes de mots connus."""
     if known_words_count < 1000:
@@ -122,6 +133,7 @@ def _compute_learner_state():
                 level=_estimate_cefr_level(after_count),
                 completed_at=iso_day,
                 learned_words=learned,
+                cover_url=_cover_url(book_id),
             )
         )
 
