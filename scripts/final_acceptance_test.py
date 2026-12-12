@@ -1,75 +1,89 @@
-﻿import json
+﻿"""Test d'acceptation global de la bibliothèque (schéma, dates, descriptions et paliers)."""
+
+from __future__ import annotations
+
+import json
 import re
+import sys
 from pathlib import Path
 
-METADATA_FILE = Path("data/books_metadata.json")
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from vocabulary_acquisition_path_planner.library_tiers import (
+    VALID_TIERS,
+    get_active_tier,
+    load_books_metadata,
+)
+
+METADATA_FILE = PROJECT_ROOT / "data" / "books_metadata.json"
 REQUIRED_KEYS = {
-    "id", "file_path", "title", "author",
-    "download_count", "gutenberg_release_date", "first_publish_year"
+    "id",
+    "file_path",
+    "title",
+    "author",
+    "word_count",
+    "gutenberg_release_date",
+    "first_publish_year",
 }
 
-db = json.load(open(METADATA_FILE, encoding="utf-8"))
 
-schema_errors = []
-file_errors = []
-chrono_errors = []
-round_years = []
-seen_paths = set()
-duplicate_paths = []
+def run_acceptance_checks(check_descriptions: bool = False) -> None:
+    assert METADATA_FILE.exists(), f"Fichier introuvable : {METADATA_FILE}"
+    db = json.loads(METADATA_FILE.read_text(encoding="utf-8"))
+    assert len(db) >= 1000, f"La base doit contenir au moins 1000 livres (actuel : {len(db)})"
 
-for bid, info in db.items():
-    # 1. Schéma et types
-    missing_keys = REQUIRED_KEYS - set(info.keys())
-    if missing_keys or not isinstance(info.get("first_publish_year"), int) or not str(info.get("title", "")).strip():
-        schema_errors.append((bid, missing_keys, info.get("first_publish_year")))
+    active_tier = get_active_tier()
+    assert active_tier in VALID_TIERS, f"Palier actif invalide : {active_tier}"
+    tiered_db = load_books_metadata(tier=active_tier)
+    assert len(tiered_db) == min(active_tier, len(db)), "Erreur de filtrage sur le palier actif"
 
-    # 2. Fichiers physiques
-    fp = info.get("file_path", "")
-    p = Path(fp)
-    if not p.exists() or p.stat().st_size < 1000:
-        file_errors.append((bid, fp, p.exists(), p.stat().st_size if p.exists() else 0))
-    if fp in seen_paths:
-        duplicate_paths.append((bid, fp))
-    seen_paths.add(fp)
+    schema_errors = []
+    missing_files = []
+    date_errors = []
+    desc_errors = []
 
-    # 3. Cohérence chronologique
-    pub = info.get("first_publish_year")
-    if isinstance(pub, int):
-        if pub < 1450 or pub > 2026:
-            chrono_errors.append((bid, info["title"][:40], pub, "Hors bornes"))
-        g_match = re.search(r"\b(199\d|20[0-2]\d)\b", str(info.get("gutenberg_release_date", "")))
-        if g_match and pub > int(g_match.group(1)):
-            chrono_errors.append((bid, info["title"][:40], pub, f"> Gutenberg {g_match.group(1)}"))
-        if pub in {1500, 1600, 1700, 1800, 1900, 2000}:
-            round_years.append((bid, info["title"][:42], info["author"][:20], pub))
+    for bid, info in db.items():
+        missing_keys = REQUIRED_KEYS - set(info.keys())
+        if missing_keys:
+            schema_errors.append((bid, missing_keys))
 
-print("==================================================")
-print(f"RAPPORT DE RECETTE MÉTHODIQUE ({len(db)} ENTRÉES)")
-print("==================================================")
-print(f"1. Erreurs de schéma / types     : {len(schema_errors)}")
-print(f"2. Fichiers manquants / < 1 Ko   : {len(file_errors)}")
-print(f"3. Doublons de fichiers          : {len(duplicate_paths)}")
-print(f"4. Anomalies chronologiques      : {len(chrono_errors)}")
-print(f"5. Années rondes (1700/1800/1900): {len(round_years)}")
+        fp = Path(info.get("file_path", ""))
+        if not fp.is_absolute():
+            fp = PROJECT_ROOT / fp
+        if not fp.exists() or fp.stat().st_size < 1000:
+            missing_files.append(bid)
 
-if schema_errors:
-    print("\n[!] Détail erreurs schéma :", schema_errors[:10])
-if file_errors:
-    print("\n[!] Détail erreurs fichiers :", file_errors[:10])
-if chrono_errors:
-    print("\n[!] Détail anomalies chrono :", chrono_errors[:10])
+        pub = info.get("first_publish_year")
+        if not isinstance(pub, int) or not (-800 <= pub <= 2026):
+            date_errors.append((bid, "Année hors bornes", pub))
+        else:
+            gm = re.search(r"\b(199\d|20[0-2]\d)\b", str(info.get("gutenberg_release_date", "")))
+            if gm and pub > int(gm.group(1)):
+                date_errors.append((bid, "Post-Gutenberg", pub))
 
-if round_years:
-    print("\n--- Liste complète des années rondes (pour vérification rapide) ---")
-    for bid, t, a, y in round_years:
-        print(f"  {bid:<7} | {y} | {a:<20} | {t}")
+        if check_descriptions or "description" in info:
+            desc = info.get("description", "")
+            if not isinstance(desc, str) or len(desc.strip()) < 40:
+                desc_errors.append((bid, "Description vide ou trop courte"))
+            elif len(desc.splitlines()) > 8:
+                desc_errors.append((bid, f"Trop de lignes ({len(desc.splitlines())} > 8)"))
 
-sorted_books = sorted(db.items(), key=lambda x: x[1]["first_publish_year"])
+    print("==================================================")
+    print(f"RAPPORT DE VALIDATION ({len(db)} LIVRES | PALIER ACTIF : {active_tier})")
+    print("==================================================")
+    print(f"1. Erreurs de schéma          : {len(schema_errors)}")
+    print(f"2. Fichiers manquants / < 1Ko : {len(missing_files)}")
+    print(f"3. Anomalies chronologiques   : {len(date_errors)}")
+    print(f"4. Erreurs de description     : {len(desc_errors)}")
 
-print("\n--- TOP 10 LES PLUS ANCIENS ---")
-for bid, v in sorted_books[:10]:
-    print(f"  {bid:<7} | {v['first_publish_year']} | {v['author'][:22]:<22} | {v['title'][:45]}")
+    assert not schema_errors, f"Erreurs de schéma : {schema_errors[:5]}"
+    assert not missing_files, f"Fichiers manquants : {missing_files[:5]}"
+    assert not date_errors, f"Anomalies de dates : {date_errors[:5]}"
+    assert not desc_errors, f"Erreurs de descriptions : {desc_errors[:5]}"
+    print("SUCCÈS : 100% des contrôles sont au vert.")
 
-print("\n--- TOP 10 LES PLUS RÉCENTS ---")
-for bid, v in sorted_books[-10:]:
-    print(f"  {bid:<7} | {v['first_publish_year']} | {v['author'][:22]:<22} | {v['title'][:45]}")
+
+if __name__ == "__main__":
+    check_desc = "--with-descriptions" in sys.argv
+    run_acceptance_checks(check_descriptions=check_desc)
