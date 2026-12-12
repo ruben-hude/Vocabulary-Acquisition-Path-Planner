@@ -191,7 +191,9 @@ function renderDetails(bookId) {
     score.textContent = `Jaccard ${(neighbor.similarity * 100).toFixed(1)}% · ID ${neighbor.id}`;
     button.append(title, score);
     button.addEventListener("click", () => focusBook(neighbor.id));
+    item.className = "book-info-row";
     item.append(button);
+    if (window.BookModal) item.append(window.BookModal.infoButton(neighbor.id, neighborBook.title));
     list.append(item);
   }
 
@@ -530,7 +532,11 @@ function showSearchResults(query) {
         hideSearchResults();
         focusBook(book.id);
       });
-      searchResults.append(button);
+      const row = document.createElement("div");
+      row.className = "book-info-row";
+      row.append(button);
+      if (window.BookModal) row.append(window.BookModal.infoButton(book.id, book.title));
+      searchResults.append(row);
     }
   }
 
