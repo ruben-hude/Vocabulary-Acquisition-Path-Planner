@@ -85,8 +85,10 @@ Adds the Project Gutenberg number (`gutenberg_id`), a back-cover description
 catalog (`pg_catalog.csv`), because the Hugging Face IDs do not always match
 Gutenberg; the description and cover come from each book's RDF record on
 gutenberg.org. Only books without a `gutenberg_id` are processed, so run it
-again after `build_library.py` downloads new books. An internet connection is
-required.
+again after `build_library.py` downloads new books. An existing description
+(for example from `enrich_descriptions.py`) is kept; it is replaced by the
+Gutenberg summary only when it is missing, too short, generic or contains the
+Gutenberg license text. An internet connection is required.
 
 The web application uses these fields in the window that opens when a book
 title is clicked (`/api/book-info/{id}`).
