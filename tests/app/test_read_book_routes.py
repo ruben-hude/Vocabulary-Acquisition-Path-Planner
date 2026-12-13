@@ -80,7 +80,7 @@ def test_read_state_changes_initial_vocabulary_for_path_calculation(
             "name": "book_98",
             "title": "Target Book",
             "author": "Author Two",
-            "path": "data\\raw\\gutenberg_books\\book_98.txt",
+            "path": "data/raw/gutenberg_books/book_98.txt",
         }
 
         before_read = client.get(

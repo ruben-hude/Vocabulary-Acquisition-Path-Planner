@@ -37,7 +37,7 @@ def get_books():
     """
     metadata = load_books_metadata()
     books = []
-    for file in BOOKS_PATH.glob("book_*.txt"):
+    for file in sorted(BOOKS_PATH.glob("book_*.txt")):
         book_id = file.stem.removeprefix("book_")
         book_metadata = metadata.get(book_id)
         if (
@@ -54,7 +54,7 @@ def get_books():
             "name": file.stem,
             "title": book_metadata["title"],
             "author": book_metadata["author"],
-            "path": str(file.relative_to(PROJECT_ROOT)),
+            "path": file.relative_to(PROJECT_ROOT).as_posix(),
         })
     return {"books": books}
 
