@@ -176,6 +176,15 @@
     return element;
   }
 
-  window.BookModal = { open, close, attach };
+  // Petit bouton ⓘ à placer à côté d'un titre déjà cliquable (ex. résultats de recherche).
+  function infoButton(bookId, title) {
+    const button = el("button", "book-info-button", "i");
+    button.type = "button";
+    button.setAttribute("aria-label", `Voir la description de ${title ?? "ce livre"}`);
+    attach(button, bookId);
+    return button;
+  }
+
+  window.BookModal = { open, close, attach, infoButton };
   installClickHandler(document);
 })();

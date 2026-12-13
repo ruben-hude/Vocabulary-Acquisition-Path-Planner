@@ -131,3 +131,37 @@ body.book-modal-open {
     align-items: center;
   }
 }
+
+/* Bouton ⓘ à côté d'un titre (résultats de recherche, voisins) */
+.book-info-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.book-info-row > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.search-results > .book-info-row:not(:last-child) {
+  border-bottom: 1px solid #edf0f5;
+}
+.book-info-button {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  margin-right: 6px;
+  padding: 0;
+  border: 1.5px solid #6750a4;
+  border-radius: 50%;
+  background: #fff;
+  color: #6750a4;
+  font: italic 700 14px/1 Georgia, serif;
+  cursor: pointer;
+}
+.book-info-button:hover,
+.book-info-button:focus-visible {
+  background: #6750a4;
+  color: #fff;
+  text-decoration: none;
+  outline: none;
+}
