@@ -9,6 +9,8 @@ Pour chaque livre de data/books_metadata.json, le script :
 
 Le script ne traite que les livres qui n'ont pas encore de `gutenberg_id`,
 on peut donc le relancer après avoir téléchargé de nouveaux livres.
+Une description déjà présente (par ex. venant de scripts/enrich_descriptions.py)
+est gardée ; elle n'est remplacée que si elle est vide ou de mauvaise qualité.
 """
 
 import csv
@@ -16,6 +18,7 @@ import html
 import io
 import json
 import re
+import textwrap
 import time
 import unicodedata
 import urllib.error
@@ -27,6 +30,7 @@ METADATA_FILE = PROJECT_ROOT / "data" / "books_metadata.json"
 CATALOG_URL = "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv"
 RDF_URL = "https://www.gutenberg.org/cache/epub/{id}/pg{id}.rdf"
 SUMMARY_PATTERN = re.compile(r"<pgterms:marc520>(.*?)</pgterms:marc520>", re.DOTALL)
+AUTO_SUMMARY_NOTE = "(This is an automatically generated summary.)"
 COVER_PATTERN = re.compile(
     r'rdf:about="(https://www\.gutenberg\.org/cache/epub/\d+/pg\d+\.cover\.medium\.jpg)"'
 )
@@ -113,13 +117,42 @@ def find_gutenberg_id(book_id: str, info: dict, catalog, by_title, by_head) -> s
     return None
 
 
+def is_weak_description(description: str | None) -> bool:
+    """Description absente, trop courte, générique ou contenant la licence Gutenberg."""
+    text = (description or "").strip()
+    return (
+        len(text) < 120
+        or re.match(r"Published in \d+, '.*' by .* explores themes of", text) is not None
+        or re.search(r"Project Gutenberg License|This eBook is for the use|www\.gutenberg\.org", text)
+        is not None
+    )
+
+
+def format_back_cover(text: str, max_lines: int = 7, line_width: int = 92) -> str:
+    """Même mise en forme que scripts/enrich_descriptions.py : 7 lignes de 92 caractères."""
+    text = " ".join(text.replace(AUTO_SUMMARY_NOTE, "").split()).strip()
+    max_chars = max_lines * line_width
+    if len(text) > max_chars:
+        cut = text[:max_chars]
+        last_dot = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+        if last_dot > max_chars // 2:
+            text = cut[: last_dot + 1]
+        else:
+            text = cut.rsplit(" ", 1)[0].rstrip(",;:") + "..."
+    lines = textwrap.wrap(text, width=line_width)
+    if len(lines) > 8:
+        lines = lines[:7]
+        lines[-1] = lines[-1].rstrip(".,;:") + "..."
+    return "\n".join(lines)
+
+
 def fetch_details(gutenberg_id: str) -> tuple[str | None, str | None]:
     rdf = download(RDF_URL.format(id=gutenberg_id))
     if rdf is None:
         return None, None
     summary = SUMMARY_PATTERN.search(rdf)
     cover = COVER_PATTERN.search(rdf)
-    description = " ".join(html.unescape(summary.group(1)).split()) if summary else None
+    description = format_back_cover(html.unescape(summary.group(1))) if summary else None
     return description, cover.group(1) if cover else None
 
 
@@ -153,7 +186,7 @@ def enrich_book_details():
         info["cover_url"] = cover or (
             f"https://www.gutenberg.org/cache/epub/{gutenberg_id}/pg{gutenberg_id}.cover.medium.jpg"
         )
-        if description:
+        if description and is_weak_description(info.get("description")):
             info["description"] = description
 
         if index % 25 == 0:
