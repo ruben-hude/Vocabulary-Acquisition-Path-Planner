@@ -145,7 +145,8 @@ body.book-modal-open {
 .search-results > .book-info-row:not(:last-child) {
   border-bottom: 1px solid #edf0f5;
 }
-.book-info-button {
+/* "button." : plus prioritaire que les règles ".xxx button" des pages (ex. .neighbor-list) */
+button.book-info-button {
   flex-shrink: 0;
   width: 26px;
   height: 26px;
@@ -158,8 +159,8 @@ body.book-modal-open {
   font: italic 700 14px/1 Georgia, serif;
   cursor: pointer;
 }
-.book-info-button:hover,
-.book-info-button:focus-visible {
+button.book-info-button:hover,
+button.book-info-button:focus-visible {
   background: #6750a4;
   color: #fff;
   text-decoration: none;
