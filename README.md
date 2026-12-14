@@ -60,28 +60,65 @@ python3 -m pytest
 
 For instructions on running the project scripts, see [docs/SCRIPTS.md](docs/SCRIPTS.md).
 
-## Download books
+## Download books and complete their metadata
 
-From the project root, run `scripts/build_library.py` with the Python
-interpreter from the virtual environment. The script downloads up to 1,000
-English-language books from Project Gutenberg via Hugging Face. An internet
-connection is required.
+Run these commands from the project root. An internet connection is required.
+`build_library.py` downloads English-language book texts from Project Gutenberg
+and records their basic metadata. The target size is the active tier in
+`data/library_config.json` (1,000, 10,000, or 100,000 books; the default is
+1,000 if no valid tier is configured). Passing `--tier` selects and saves the
+tier before downloading.
 
 ### Windows (PowerShell)
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\build_library.py
+.\.venv\Scripts\python.exe scripts\build_library.py --tier 10000
+.\.venv\Scripts\python.exe scripts\enrich_book_details.py
 ```
 
 ### macOS and Linux
 
 ```bash
-.venv/bin/python scripts/build_library.py
+.venv/bin/python scripts/build_library.py --tier 10000
+.venv/bin/python scripts/enrich_book_details.py
 ```
 
 The book texts are saved in `data/raw/gutenberg_books/`, and their metadata is
-saved in `data/books_metadata.json`. The script saves progress as it goes and
-resumes from books already downloaded if you run it again.
+saved in `data/books_metadata.json`. The download step adds fields such as the
+title, author, word count, publication year, and Gutenberg release date. It
+saves progress as it goes and resumes from books already downloaded.
+
+`enrich_book_details.py` matches each book to the Project Gutenberg catalogue
+and adds its Gutenberg ID, description, and cover URL when available. It only
+processes books without a Gutenberg ID, so it is safe to rerun after adding
+more books. This step makes network requests one book at a time and can take a
+long time for large tiers; progress is saved periodically.
+
+If descriptions are still missing, run `enrich_descriptions.py`. It fills
+missing descriptions using Open Library or Wikipedia, with a description
+generated from the local book text as a fallback. Add `--fast` to skip the
+online lookups and use only local text.
+
+### Optional: fill missing descriptions
+
+#### Windows (PowerShell)
+
+```powershell
+.\.venv\Scripts\python.exe scripts\enrich_descriptions.py
+# Faster local-text fallback; skips Open Library and Wikipedia.
+.\.venv\Scripts\python.exe scripts\enrich_descriptions.py --fast
+```
+
+#### macOS and Linux
+
+```bash
+.venv/bin/python scripts/enrich_descriptions.py
+# Faster local-text fallback; skips Open Library and Wikipedia.
+.venv/bin/python scripts/enrich_descriptions.py --fast
+```
+
+By default, this script targets the active tier. Use `--all` to process every
+entry in `books_metadata.json`.
 
 ## Run the web application
 

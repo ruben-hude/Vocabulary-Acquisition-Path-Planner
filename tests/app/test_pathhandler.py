@@ -46,6 +46,53 @@ def test_books_include_metadata_titles(book_files, monkeypatch):
     ]
 
 
+def test_books_skip_downloaded_files_outside_metadata_catalog(book_files, monkeypatch):
+    metadata_path = book_files.parent / "books_metadata.json"
+    metadata_path.write_text(
+        json.dumps({
+            "1": {"title": "First Book", "author": "Author One"},
+            "2": {"title": "Second Book", "author": "Author Two"},
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(pathhandler, "BOOKS_METADATA_PATH", metadata_path)
+    monkeypatch.setattr(pathhandler, "PROJECT_ROOT", book_files)
+    pathhandler.load_books_metadata.cache_clear()
+
+    try:
+        result = pathhandler.get_books()
+    finally:
+        pathhandler.load_books_metadata.cache_clear()
+
+    assert [book["id"] for book in result["books"]] == ["1", "2"]
+
+
+def test_exploration_books_returns_at_most_twenty_random_books(
+    book_files, monkeypatch
+):
+    for book_id in range(4, 26):
+        (book_files / f"book_{book_id}.txt").touch()
+    metadata_path = book_files.parent / "books_metadata.json"
+    metadata_path.write_text(
+        json.dumps({
+            str(book_id): {"title": f"Book {book_id}", "author": "Author"}
+            for book_id in range(1, 26)
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(pathhandler, "BOOKS_METADATA_PATH", metadata_path)
+    monkeypatch.setattr(pathhandler, "PROJECT_ROOT", book_files)
+    pathhandler.load_books_metadata.cache_clear()
+
+    try:
+        result = pathhandler.get_exploration_books()
+    finally:
+        pathhandler.load_books_metadata.cache_clear()
+
+    assert len(result["books"]) == 20
+    assert len({book["id"] for book in result["books"]}) == 20
+
+
 def test_get_book_includes_metadata_and_content(book_files, monkeypatch):
     (book_files / "book_1.txt").write_text("Book text", encoding="utf-8")
     metadata_path = book_files.parent / "books_metadata.json"
@@ -191,3 +238,32 @@ def test_user_similarity_deduplicates_read_book_ids(book_files, monkeypatch):
     }
 
     assert similarities_by_target[3] == 0.5
+
+
+def test_user_similarity_only_loads_requested_candidate_books(
+    book_files, monkeypatch
+):
+    for book_id in (4, 5):
+        (book_files / f"book_{book_id}.txt").touch()
+    media_by_id = {
+        1: Media({"shared": 6}),
+        2: Media({"shared": 5}),
+        3: Media({"shared": 2, "unseen": 2}),
+    }
+    loaded_ids = []
+
+    def load_media(book_path):
+        book_id = int(book_path.stem.removeprefix("book_"))
+        loaded_ids.append(book_id)
+        return media_by_id[book_id]
+
+    monkeypatch.setattr(pathhandler.Media, "from_text_file", load_media)
+
+    result = pathhandler.get_user_similarities(
+        [1, 2],
+        candidate_book_ids=[3],
+    )
+
+    assert loaded_ids == [1, 2, 3]
+    assert [link["target"] for link in result["links"]] == [3]
+    assert result["links"][0]["similar_percent"] == 0.5
