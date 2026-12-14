@@ -32,6 +32,7 @@ data/raw/gutenberg_books/*.txt
 
 # Generated document graph artifact
 /data/processed/document_graph.json
+/data/processed/current_path.json
 
 
 # Local secrets and OS files

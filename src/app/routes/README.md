@@ -100,12 +100,13 @@ or search, then choose **Chercher un chemin vers ce livre**. The page displays
 up to five paths at a 90% minimum-coverage floor and excludes books already
 marked as read.
 
-## Top-five document graph API
+## Top-five Jaccard document graph API
 
 The document graph uses distinct word-family IDs and Jaccard similarity. Each
 book selects up to five other books with the highest positive similarity; an
 edge is kept if either book selects the other. There is no minimum similarity
-floor. Build its local artifact before calling these endpoints:
+floor. The standalone Jaccard graph page is not included in this branch; the
+API and its local artifact remain available:
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
@@ -122,7 +123,7 @@ python scripts\build_document_graph.py
   between two documents. The source document is not repeated in the returned
   list.
 
-The profile page also links to `coverage-graph.html`, which visualizes the
+The profile page links to `coverage-graph.html`, which visualizes the
 directional coverage graph. `GET /api/coverage-graph` returns up to five
 highest-coverage outgoing edges per book; the displayed arrow `A → B` means
 that the score measures how much of B's vocabulary is covered by A. The
@@ -158,10 +159,14 @@ profile score vector on its next path request. Rebuild the pairwise matrix with
 `scripts/build_coverage_graph.py`; restart the server after corpus or
 word-family registry changes.
 
-The existing **Parcours** page and
-`GET /api/coverage-path/{source_id}/{target_id}?k=5&min_coverage=0.9` remain
-available for explicit source-to-target searches. The graph artifact is
-`data/processed/coverage_graph.json`. Zero-coverage pairs are not graph edges.
+The source-to-target endpoint
+`GET /api/coverage-path/{source_id}/{target_id}?k=5&min_coverage=0.9` remains
+available for API clients; there is no separate Parcours page. Selecting a
+profile-to-target path on the directional graph saves it through
+`PUT /api/current-path`, and the profile loads it through `GET /api/current-path`.
+The selection is stored in `data/processed/current_path.json`. The graph
+artifact is `data/processed/coverage_graph.json`. Zero-coverage pairs are not
+graph edges.
 
 The legacy `GET /api/path/{target_id}` endpoint remains available for clients
 that need a learner-history-based search.

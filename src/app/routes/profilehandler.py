@@ -1,7 +1,13 @@
 import os
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.models import CurrentPath, Preferences, Profile, ProfileNameUpdate, ReadBook
+from app.models import (
+    DirectionalPathSelection,
+    Preferences,
+    Profile,
+    ProfileNameUpdate,
+    ReadBook,
+)
 from app.services import fake_data, real_data
 
 # Si USE_FAKE_DATA=1 dans le terminal, on utilise fake_data, sinon real_data
@@ -55,9 +61,17 @@ def mark_book_as_unread(book_id: int):
     return _set_read_book_state(book_id, False)
 
 
-@router.get("/current-path", response_model=CurrentPath)
+@router.get("/current-path", response_model=DirectionalPathSelection | None)
 def get_current_path(profile_data=Depends(get_profile_data)):
     return profile_data.get_current_path()
+
+
+@router.put("/current-path", response_model=DirectionalPathSelection)
+def save_current_path(
+    path: DirectionalPathSelection,
+    profile_data=Depends(get_profile_data),
+):
+    return profile_data.save_current_path(path)
 
 
 @router.get("/preferences", response_model=Preferences)

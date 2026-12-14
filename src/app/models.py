@@ -1,5 +1,4 @@
-from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class VocabularyPoint(BaseModel):
@@ -30,20 +29,29 @@ class ReadBook(BaseModel):
     cover_url: str | None = None
 
 
-class PathStep(BaseModel):
-    book_id: str
-    title: str
-    author: str
-    level: str
-    new_words: int
-    status: Literal["read", "in_progress", "upcoming", "target"]
+class DirectionalPathSelection(BaseModel):
+    target_id: str = Field(min_length=1)
+    book_ids: list[str] = Field(min_length=1)
+    profile_coverage: float = Field(ge=0, le=1)
+    coverages: list[float]
+    minimum_coverage: float = Field(ge=0, le=1)
 
-
-class CurrentPath(BaseModel):
-    target_id: str
-    target_title: str
-    path_type: str
-    steps: list[PathStep]
+    @model_validator(mode="after")
+    def validate_path(self) -> "DirectionalPathSelection":
+        if self.book_ids[-1] != self.target_id:
+            raise ValueError("The target must be the final book in the path")
+        if len(set(self.book_ids)) != len(self.book_ids):
+            raise ValueError("A path cannot contain the same book more than once")
+        if len(self.coverages) != len(self.book_ids) - 1:
+            raise ValueError("A path must have one coverage per book transition")
+        if any(not book_id.strip() for book_id in self.book_ids):
+            raise ValueError("Book IDs cannot be empty")
+        if any(not 0 <= coverage <= 1 for coverage in self.coverages):
+            raise ValueError("Coverages must be between 0 and 1")
+        coverage_scores = [self.profile_coverage, *self.coverages]
+        if abs(min(coverage_scores) - self.minimum_coverage) > 1e-9:
+            raise ValueError("Minimum coverage must match the path's lowest coverage")
+        return self
 
 
 class Preferences(BaseModel):

@@ -42,11 +42,24 @@ const zoom = d3.zoom()
 
 svg.call(zoom).on("dblclick.zoom", null);
 
-async function fetchJson(path) {
-  const response = await fetch(path);
+async function fetchJson(path, options) {
+  const response = await fetch(path, options);
   const payload = await response.json();
   if (!response.ok) {
-    throw new Error(payload.detail || `Request failed (${response.status})`);
+    const detailMessage = Array.isArray(payload.detail)
+      ? payload.detail.map(issue => {
+        const message = typeof issue?.msg === "string"
+          ? issue.msg
+          : JSON.stringify(issue);
+        const location = Array.isArray(issue?.loc)
+          ? issue.loc.slice(1).join(".")
+          : "";
+        return location ? `${location}: ${message}` : message;
+      }).join("; ")
+      : typeof payload.detail === "string"
+        ? payload.detail
+        : "";
+    throw new Error(detailMessage || `Request failed (${response.status})`);
   }
   return payload;
 }
@@ -328,19 +341,44 @@ async function showProfilePaths() {
         ...path.book_ids.map(bookId => bookById.get(String(bookId)).title),
       ].join(" · ");
       button.append(title, details);
-      button.addEventListener("click", () => {
-        profilePathList.querySelectorAll(".path-option").forEach(option =>
-          option.setAttribute("aria-pressed", String(option === button))
-        );
-        showProfilePath(path);
-        profilePathStatus.textContent =
-          `Parcours ${index + 1} affiché · couverture minimale ${(path.minimum_coverage * 100).toFixed(1)} %.`;
+      button.addEventListener("click", async () => {
+        if (selectedBookId !== targetId) return;
+        const options = [...profilePathList.querySelectorAll(".path-option")];
+        options.forEach(option => { option.disabled = true; });
+        profilePathStatus.textContent = "Enregistrement du chemin dans votre profil…";
+        try {
+          const savedPath = await fetchJson("/api/current-path", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...path, target_id: targetId }),
+          });
+          if (requestToken !== profilePathRequestToken || selectedBookId !== targetId) {
+            return;
+          }
+          options.forEach(option =>
+            option.setAttribute("aria-pressed", String(option === button))
+          );
+          showProfilePath(savedPath);
+          profilePathStatus.textContent =
+            `Parcours ${index + 1} enregistré comme chemin en cours · couverture minimale ${(path.minimum_coverage * 100).toFixed(1)} %.`;
+        } catch (error) {
+          console.error("Impossible d’enregistrer le parcours directionnel :", error);
+          if (requestToken === profilePathRequestToken) {
+            profilePathStatus.textContent =
+              `Le parcours n’a pas pu être enregistré : ${error.message}`;
+          }
+        } finally {
+          if (requestToken === profilePathRequestToken) {
+            options.forEach(option => { option.disabled = false; });
+          }
+        }
       });
       item.append(button);
       return item;
     }));
     profilePathList.hidden = false;
-    profilePathList.querySelector(".path-option").click();
+    profilePathStatus.textContent =
+      "Sélectionnez un parcours pour l’enregistrer comme chemin en cours.";
   } catch (error) {
     console.error("Impossible de calculer le parcours directionnel :", error);
     if (requestToken === profilePathRequestToken) {
@@ -350,6 +388,31 @@ async function showProfilePaths() {
     if (requestToken === profilePathRequestToken) {
       profilePathButton.disabled = false;
     }
+  }
+}
+
+async function restoreCurrentPathFromQuery() {
+  const targetId = new URLSearchParams(window.location.search).get("target_id");
+  if (!targetId) return;
+
+  focusBook(targetId);
+  profilePathStatus.hidden = false;
+  profilePathStatus.textContent = "Chargement du chemin en cours…";
+  try {
+    const path = await fetchJson("/api/current-path");
+    if (!path || String(path.target_id) !== targetId) {
+      profilePathStatus.textContent =
+        "Aucun chemin en cours n’est enregistré pour ce livre.";
+      return;
+    }
+    validateProfilePath(path, targetId);
+    showProfilePath(path);
+    profilePathStatus.textContent =
+      "Chemin en cours chargé depuis votre profil.";
+  } catch (error) {
+    console.error("Impossible de charger le chemin en cours :", error);
+    profilePathStatus.textContent =
+      `Le chemin en cours n’a pas pu être chargé : ${error.message}`;
   }
 }
 
@@ -516,6 +579,7 @@ async function loadGraph() {
       `${graphData.links.length.toLocaleString("fr-FR")} flèches · ` +
       `jusqu’à ${graphData.neighbor_limit ?? NEIGHBOR_LIMIT} sorties par livre`;
     drawGraph(graphData.links);
+    await restoreCurrentPathFromQuery();
   } catch (error) {
     console.error("Impossible de charger le graphe directionnel :", error);
     status.textContent = "Le graphe n’a pas pu être chargé.";
