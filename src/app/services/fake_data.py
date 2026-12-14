@@ -1,10 +1,11 @@
 from app.models import (
-    CurrentPath, Graph, Link, Node, PathStep, PathSummary, Preferences,
+    DirectionalPathSelection, Graph, Link, Node, PathSummary, Preferences,
     Profile, ReadBook, VocabularyPoint,
 )
 
 _preferences = Preferences(genres=["Fantasy", "Classics"], favorite_books=["narnia"])
 _profile_name = "Camille"
+_current_path: DirectionalPathSelection | None = None
 
 
 def get_profile() -> Profile:
@@ -34,23 +35,14 @@ def get_read_books() -> list[ReadBook]:
     ]
 
 
-def get_current_path() -> CurrentPath:
-    return CurrentPath(
-        target_id="pride-and-prejudice",
-        target_title="Pride and Prejudice",
-        path_type="progressive",
-        steps=[
-            PathStep(book_id="charlottes-web", title="Charlotte's Web", author="E. B. White",
-                     level="A2", new_words=150, status="read"),
-            PathStep(book_id="little-prince", title="The Little Prince",
-                     author="A. de Saint-Exupéry", level="B1", new_words=210,
-                     status="in_progress"),
-            PathStep(book_id="animal-farm", title="Animal Farm", author="George Orwell",
-                     level="B1", new_words=340, status="upcoming"),
-            PathStep(book_id="pride-and-prejudice", title="Pride and Prejudice",
-                     author="Jane Austen", level="C1", new_words=1250, status="target"),
-        ],
-    )
+def get_current_path() -> DirectionalPathSelection | None:
+    return _current_path
+
+
+def save_current_path(path: DirectionalPathSelection) -> DirectionalPathSelection:
+    global _current_path
+    _current_path = path
+    return _current_path
 
 
 def get_graph(target_id: str) -> Graph | None:

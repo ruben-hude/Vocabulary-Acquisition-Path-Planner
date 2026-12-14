@@ -64,9 +64,34 @@ Finds an optimal reading path between a source book and a target book using avai
   PYTHONPATH=src python3 scripts/find_book_path.py data/raw/gutenberg_books/book_1342.txt data/raw/gutenberg_books/book_11.txt
   ```
 
----
+### 3. `booksimilaritytoJSON.py`
+Precomputes directional word-group occurrence coverage for every pair of
+downloaded books in `data/raw/similarity_books.json`. The source book's
+recognized word groups determine what fraction of the target book's
+recognized occurrences is covered. The source-target path search uses this
+matrix directly, so it does not rebuild pairwise similarities or read the
+learner's history for each search.
 
-### 3. `find_non_obvious_book_path.py`
+Run it again after changing the downloaded books or the word-family registry:
+
+```bash
+PYTHONPATH=src python3 scripts/booksimilaritytoJSON.py
+```
+
+### 4. `build_coverage_graph.py`
+Filters the precomputed coverage matrix to books currently in the corpus and
+saves a versioned graph artifact in `data/processed/coverage_graph.json`.
+Run it after generating or updating `similarity_books.json`, and after changes
+to the corpus or word-family registry:
+
+```bash
+PYTHONPATH=src python3 scripts/build_coverage_graph.py
+```
+
+The application verifies the artifact against the current corpus and registry
+before using it. Rebuild the graph after modifying either source.
+
+### 5. `find_non_obvious_book_path.py`
 Scans available books in `data/raw/gutenberg_books/` to find a source and target pair where direct reading is insufficient, but a valid multi-step learning path exists.
 
 * **This script takes no command-line arguments.** Configuration variables (directory, threshold, time limit) are defined at the top of the file.
