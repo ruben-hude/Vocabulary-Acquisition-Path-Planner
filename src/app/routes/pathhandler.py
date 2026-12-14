@@ -1,6 +1,8 @@
 import json
+import random
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import RedirectResponse
@@ -23,6 +25,7 @@ SIMILARITIES_PATH = PROJECT_ROOT / "data" / "raw" / "similarity_books.json"
 READING_HISTORY_PATH = PROJECT_ROOT / "data" / "processed" / "reading_history.json"
 
 router = APIRouter(prefix="/api", tags=["path"])
+EXPLORATION_BOOK_LIMIT = 20
 
 
 @router.get("/")
@@ -40,9 +43,10 @@ def get_books():
     for file in sorted(BOOKS_PATH.glob("book_*.txt")):
         book_id = file.stem.removeprefix("book_")
         book_metadata = metadata.get(book_id)
+        if book_metadata is None:
+            continue
         if (
-            book_metadata is None
-            or not isinstance(book_metadata.get("title"), str)
+            not isinstance(book_metadata.get("title"), str)
             or not isinstance(book_metadata.get("author"), str)
         ):
             raise HTTPException(
@@ -56,6 +60,40 @@ def get_books():
             "author": book_metadata["author"],
             "path": file.relative_to(PROJECT_ROOT).as_posix(),
         })
+    return {"books": books}
+
+
+@router.get("/exploration-books")
+def get_exploration_books():
+    """Return a random sample of metadata-backed books for exploration."""
+    metadata = load_books_metadata()
+    book_ids = list(metadata)
+    random.shuffle(book_ids)
+    books = []
+    for book_id in book_ids:
+        file = BOOKS_PATH / f"book_{book_id}.txt"
+        if not file.is_file():
+            continue
+        book_metadata = metadata[book_id]
+        if (
+            not isinstance(book_metadata.get("title"), str)
+            or not isinstance(book_metadata.get("author"), str)
+        ):
+            raise HTTPException(
+                status_code=503,
+                detail=f"Book metadata is unavailable for book {book_id}.",
+            )
+
+        books.append({
+            "id": book_id,
+            "name": file.stem,
+            "title": book_metadata["title"],
+            "author": book_metadata["author"],
+            "path": file.relative_to(PROJECT_ROOT).as_posix(),
+        })
+        if len(books) == EXPLORATION_BOOK_LIMIT:
+            break
+
     return {"books": books}
 
 
@@ -307,29 +345,54 @@ def _serialize_document_path(
     return result
 
 
+@lru_cache(maxsize=512)
+def _load_cached_media(path: str, modified_ns: int, size: int) -> Media:
+    return Media.from_text_file(Path(path))
+
+
+def _load_media(path: Path) -> Media:
+    stat = path.stat()
+    return _load_cached_media(str(path), stat.st_mtime_ns, stat.st_size)
+
+
 @router.get("/similarities/you")
 def get_user_similarities(
     read_book_ids: list[int] = Query(default=[]),
+    candidate_book_ids: Annotated[list[int] | None, Query()] = None,
 ):
     """Calculate book similarities from the learner's combined read-book vocabulary."""
     if not read_book_ids:
         return {"links": []}
 
-    book_paths = {
-        int(book_path.stem.removeprefix("book_")): book_path
-        for book_path in BOOKS_PATH.glob("book_*.txt")
-    }
     unique_read_book_ids = set(read_book_ids)
-    missing_ids = sorted(unique_read_book_ids - book_paths.keys())
+    if candidate_book_ids is None:
+        book_paths = {
+            int(book_path.stem.removeprefix("book_")): book_path
+            for book_path in BOOKS_PATH.glob("book_*.txt")
+        }
+        unique_candidate_ids = set(book_paths)
+    else:
+        unique_candidate_ids = set(candidate_book_ids)
+        requested_ids = unique_read_book_ids | unique_candidate_ids
+        book_paths = {
+            book_id: BOOKS_PATH / f"book_{book_id}.txt"
+            for book_id in requested_ids
+        }
+    required_ids = unique_read_book_ids | unique_candidate_ids
+    missing_ids = sorted(
+        book_id
+        for book_id in required_ids
+        if book_id not in book_paths or not book_paths[book_id].is_file()
+    )
     if missing_ids:
         raise HTTPException(
             status_code=404,
-            detail=f"Read books not found: {missing_ids}",
+            detail=f"Books not found: {missing_ids}",
         )
 
     media_by_id = {
-        book_id: Media.from_text_file(book_path)
-        for book_id, book_path in book_paths.items()
+        book_id: _load_media(book_paths[book_id])
+        for book_id in required_ids
     }
     vocabulary = LearnerVocabulary()
     for book_id in unique_read_book_ids:
@@ -340,9 +403,11 @@ def get_user_similarities(
             {
                 "source": "you",
                 "target": book_id,
-                "similar_percent": vocabulary.know_percentage(media),
+                "similar_percent": vocabulary.know_percentage(
+                    media_by_id[book_id]
+                ),
             }
-            for book_id, media in sorted(media_by_id.items())
+            for book_id in sorted(unique_candidate_ids)
         ]
     }
 
