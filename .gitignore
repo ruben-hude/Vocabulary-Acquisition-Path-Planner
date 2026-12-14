@@ -37,3 +37,6 @@ data/raw/gutenberg_books/*.txt
 # Local secrets and OS files
 .env
 .DS_Store
+# Build artifacts and raw catalog cache
+*.egg-info/
+data/raw/pg_catalog.csv.gz

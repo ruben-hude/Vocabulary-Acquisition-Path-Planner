@@ -207,7 +207,11 @@ function update() {
             ? "#2c7fb8"
             : "steelblue"
       );
-      g.append("text").attr("dy", 28).attr("text-anchor", "middle").text(d => d.title);
+      g.append("text").attr("dy", 28).attr("text-anchor", "middle").text(d => d.title)
+        .each(function (d) {
+          // Clic sur le titre : fenêtre de description du livre
+          if (d.kind !== "user" && window.BookModal) window.BookModal.attach(this, d.id);
+        });
       return g;
     });
 

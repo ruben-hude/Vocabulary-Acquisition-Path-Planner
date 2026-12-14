@@ -72,8 +72,52 @@ def test_get_book_includes_metadata_and_content(book_files, monkeypatch):
         "name": "First Book",
         "date": 1890,
         "author": "A. Writer",
+        "description": None,
+        "cover_url": None,
         "content": "Book text",
     }
+
+
+def test_get_book_info_returns_description_and_cover(book_files, monkeypatch):
+    metadata_path = book_files.parent / "books_metadata.json"
+    metadata_path.write_text(
+        json.dumps({
+            "1": {
+                "title": "First Book",
+                "author": "A. Writer",
+                "first_publish_year": 1890,
+                "word_count": 1200,
+                "gutenberg_id": 84,
+                "description": "A short summary.",
+            },
+            "2": {"title": "Second Book", "author": "B. Writer"},
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(pathhandler, "BOOKS_METADATA_PATH", metadata_path)
+    pathhandler.load_books_metadata.cache_clear()
+
+    try:
+        result = pathhandler.get_book_info(1)
+        without_details = pathhandler.get_book_info(2)
+        with pytest.raises(pathhandler.HTTPException) as missing:
+            pathhandler.get_book_info(3)
+    finally:
+        pathhandler.load_books_metadata.cache_clear()
+
+    assert result == {
+        "id": 1,
+        "title": "First Book",
+        "author": "A. Writer",
+        "date": 1890,
+        "word_count": 1200,
+        "gutenberg_id": 84,
+        "description": "A short summary.",
+        "cover_url": "https://www.gutenberg.org/cache/epub/84/pg84.cover.medium.jpg",
+    }
+    assert without_details["description"] is None
+    assert without_details["cover_url"] is None
+    assert missing.value.status_code == 404
 
 
 def test_similarities_uses_the_precomputed_matrix(book_files, monkeypatch):

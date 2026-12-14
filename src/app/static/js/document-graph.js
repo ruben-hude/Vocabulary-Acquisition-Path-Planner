@@ -171,7 +171,9 @@ function renderDetails(bookId) {
 
   const book = bookById.get(bookId);
   const neighbors = adjacency.get(bookId) ?? [];
-  document.querySelector("#book-title").textContent = book.title;
+  const titleElement = document.querySelector("#book-title");
+  titleElement.textContent = book.title;
+  if (window.BookModal) window.BookModal.attach(titleElement, book.id);
   document.querySelector("#book-author").textContent = book.author || "Auteur inconnu";
   document.querySelector("#book-id").textContent = `Identifiant : ${book.id}`;
   document.querySelector("#neighbor-count").textContent =
@@ -189,7 +191,9 @@ function renderDetails(bookId) {
     score.textContent = `Jaccard ${(neighbor.similarity * 100).toFixed(1)}% · ID ${neighbor.id}`;
     button.append(title, score);
     button.addEventListener("click", () => focusBook(neighbor.id));
+    item.className = "book-info-row";
     item.append(button);
+    if (window.BookModal) item.append(window.BookModal.infoButton(neighbor.id, neighborBook.title));
     list.append(item);
   }
 
@@ -306,6 +310,7 @@ function showPathOnGraph(pathIds) {
   pathIds.forEach((bookId, index) => {
     const item = document.createElement("li");
     item.textContent = `${index + 1}. ${bookById.get(bookId).title}`;
+    if (window.BookModal) window.BookModal.attach(item, bookId);
     if (index === pathIds.length - 1) item.classList.add("path-target");
     readerPathList.append(item);
   });
@@ -471,7 +476,11 @@ function drawGraph(graphLinks) {
     .attr("class", "node-label")
     .attr("dx", 10)
     .attr("dy", -8)
-    .text(book => book.title);
+    .text(book => book.title)
+    .each(function (book) {
+      // Clic sur le titre : fenêtre de description du livre
+      if (window.BookModal) window.BookModal.attach(this, book.id);
+    });
   nodeSelection.append("text")
     .attr("class", "path-index")
     .attr("dy", "0.35em");
@@ -523,7 +532,11 @@ function showSearchResults(query) {
         hideSearchResults();
         focusBook(book.id);
       });
-      searchResults.append(button);
+      const row = document.createElement("div");
+      row.className = "book-info-row";
+      row.append(button);
+      if (window.BookModal) row.append(window.BookModal.infoButton(book.id, book.title));
+      searchResults.append(row);
     }
   }
 

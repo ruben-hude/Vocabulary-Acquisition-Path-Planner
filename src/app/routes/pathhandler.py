@@ -38,7 +38,7 @@ def get_books():
     """
     metadata = load_books_metadata()
     books = []
-    for file in BOOKS_PATH.glob("book_*.txt"):
+    for file in sorted(BOOKS_PATH.glob("book_*.txt")):
         book_id = file.stem.removeprefix("book_")
         book_metadata = metadata.get(book_id)
         if (
@@ -55,7 +55,7 @@ def get_books():
             "name": file.stem,
             "title": book_metadata["title"],
             "author": book_metadata["author"],
-            "path": str(file.relative_to(PROJECT_ROOT)),
+            "path": file.relative_to(PROJECT_ROOT).as_posix(),
         })
     return {"books": books}
 
@@ -118,9 +118,54 @@ def get_book(id: int):
         "name": book_metadata["title"],
         "date": date,
         "author": book_metadata["author"],
+        "description": book_metadata.get("description") or None,
+        "cover_url": book_cover_url(book_metadata),
         "content": content,
     }
 
+
+def book_cover_url(book_metadata: dict) -> str | None:
+    """Return the cover URL stored in the metadata, or the Gutenberg one."""
+    if book_metadata.get("cover_url"):
+        return book_metadata["cover_url"]
+    gutenberg_id = book_metadata.get("gutenberg_id")
+    if gutenberg_id:
+        return (
+            f"https://www.gutenberg.org/cache/epub/{gutenberg_id}/"
+            f"pg{gutenberg_id}.cover.medium.jpg"
+        )
+    return None
+
+@router.get("/book-info/{id}")
+def get_book_info(id: int):
+    """
+    Return a book's metadata for the description window (no text content).
+    """
+    book_metadata = load_books_metadata().get(str(id))
+    if (
+        book_metadata is None
+        or not isinstance(book_metadata.get("title"), str)
+        or not isinstance(book_metadata.get("author"), str)
+    ):
+        raise HTTPException(status_code=404, detail="Book not found")
+
+    date = (
+        book_metadata.get("first_publish_year")
+        or book_metadata.get("release_date")
+        or book_metadata.get("gutenberg_release_date")
+    )
+    if date in ("Unknown", "Inconnue"):
+        date = None
+    return {
+        "id": id,
+        "title": book_metadata["title"],
+        "author": book_metadata["author"],
+        "date": date,
+        "word_count": book_metadata.get("word_count"),
+        "gutenberg_id": book_metadata.get("gutenberg_id"),
+        "description": book_metadata.get("description") or None,
+        "cover_url": book_cover_url(book_metadata),
+    }
 
 @router.get("/api/similarities")
 def get_similarities():
