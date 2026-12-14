@@ -6,7 +6,6 @@ const ringLayer = svg.append("g").attr("class", "similarity-rings");
 const linkLayer = svg.append("g").attr("stroke", "#999");
 const nodeLayer = svg.append("g");
 
-const MAX_DISPLAYED_BOOKS = 20;
 const SIMILARITY_LEVELS = [0.95, 0.9, 0.8, 0.7, 0.5];
 let books = [];
 let nodes = [];
@@ -58,20 +57,14 @@ async function apiFetch(path) {
   throw new Error(`Unable to reach the API at ${path}`);
 }
 
-function randomSample(items, count) {
-  const shuffled = [...items];
-  for (let index = shuffled.length - 1; index > 0; index--) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-  }
-  return shuffled.slice(0, count);
-}
-
 async function loadGraph() {
   try {
-    const booksResponse = await apiFetch("/api/books");
+    const booksResponse = await apiFetch("/api/exploration-books");
     const booksData = await booksResponse.json();
-    books = randomSample(booksData.books
+    if (!booksResponse.ok || !Array.isArray(booksData.books)) {
+      throw new Error("Unable to load books for exploration");
+    }
+    books = booksData.books
       .map(book => {
         const id = getBookId(book.name);
         return id === null ? null : {
@@ -79,7 +72,7 @@ async function loadGraph() {
           title: book.title,
         };
       })
-      .filter(book => book !== null), MAX_DISPLAYED_BOOKS);
+      .filter(book => book !== null);
 
     const readBooksResponse = await apiFetch("/api/read-books");
     const readBooksData = await readBooksResponse.json();
@@ -128,6 +121,9 @@ async function loadDirectLinks() {
   const params = new URLSearchParams();
   for (const readBookId of readBookIds) {
     params.append("read_book_ids", readBookId);
+  }
+  for (const book of books) {
+    params.append("candidate_book_ids", book.id);
   }
 
   const response = await apiFetch(`/api/similarities/you?${params.toString()}`);
