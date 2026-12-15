@@ -74,6 +74,13 @@
   function renderExplorationBook(book, similarity) {
     const details = document.querySelector("#exploration-book-details");
     const status = document.querySelector("#exploration-book-status");
+    const targetButton = el(
+      "button",
+      "btn-filled exploration-book-target",
+      "Définir comme livre cible",
+    );
+    targetButton.type = "button";
+    targetButton.addEventListener("click", () => selectTargetBook(book, true));
     const metadata = [
       el("p", "exploration-book-meta", `Auteur : ${book.author}`),
     ];
@@ -92,7 +99,8 @@
       bookLink(el("h2", "exploration-book-title", book.title), book.id),
       ...metadata,
       el("p", "exploration-book-similarity",
-        `Vocabulaire connu : ${(similarity * 100).toFixed(1)} %`)
+        `Vocabulaire connu : ${(similarity * 100).toFixed(1)} %`),
+      targetButton
     );
     details.hidden = false;
     status.hidden = true;
@@ -425,7 +433,7 @@
     }
   }
 
-  function selectTargetBook(book) {
+  function selectTargetBook(book, navigateToPath = false) {
     selectedTargetBookId = String(book.id);
     document.querySelector("#target-book-results").hidden = true;
     document.querySelector("#target-book-search-status").textContent =
@@ -433,7 +441,12 @@
     renderPath(null);
     renderWorkflowSteps([]);
     setPathStatus("Clique sur « Calculer le chemin » pour lancer le calcul.");
-    document.querySelector("#calculate-path").focus();
+    if (navigateToPath) {
+      location.hash = "#parcours";
+      requestAnimationFrame(() => document.querySelector("#calculate-path").focus());
+    } else {
+      document.querySelector("#calculate-path").focus();
+    }
   }
 
   function selectReadBook(book) {

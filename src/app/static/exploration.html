@@ -1,7 +1,7 @@
 <!-- This page provides a visual test for afficher.js. -->
 
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="utf-8" />
     <link rel="icon" href="/Icon-LS2N.ico" type="image/x-icon" />
@@ -13,11 +13,13 @@
   <body>
     <div id="controls">
       <span>Découvrez de nouveaux livres !</span>
+      <button id="refresh-books" type="button">Recalculer 20 livres proches</button>
       <div id="similarity-legend" aria-label="Légende du taux de similarité">
         <span>Faible</span>
         <span id="similarity-gradient" aria-hidden="true"></span>
         <span>Forte</span>
       </div>
+      <span id="exploration-status" role="status" aria-live="polite"></span>
     </div>
     <svg></svg>
 

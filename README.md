@@ -22,7 +22,7 @@ target level/media while taking the cost of each piece of media into account.
 
 ### Using Docker (recommended)
 
-Install Docker Desktop, then run the following command from the project root:
+Install Docker Desktop, launch it then run the following command from the project root:
 
 ```bash
 docker compose up --build
