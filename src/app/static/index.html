@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <link rel="icon" href="/Icon-LS2N.ico" type="image/x-icon">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Profil, parcours et exploration</title>
+<title>Profil et exploration</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
@@ -132,37 +132,16 @@
     <div class="chemin-top">
       <div>
         <div class="surtitre">Chemin en cours</div>
-        <h2>Vers Pride and Prejudice</h2>
-        <div class="meta muted">Chemin progressif  ·  3 livres avant la cible</div>
+        <h2>Aucun chemin sélectionné</h2>
+        <div class="meta muted">Choisis un parcours depuis le graphe directionnel pour le retrouver ici.</div>
       </div>
       <div>
-        <div class="prog-labels"><span class="muted">Progression</span><span>1 / 3 livres</span></div>
-        <div class="barre"><div style="width:168px"></div></div>
+        <div class="prog-labels"><span class="muted">Livres lus</span><span>—</span></div>
+        <div class="barre"><div style="width:0%"></div></div>
       </div>
-      <div class="etapes">
-        <div class="etape done">
-          <div class="repere"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3.5 8.3l3 3 6-6.6" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="etape-texte"><strong>Charlotte’s Web</strong><span>E. B. White  ·  A2  ·  + 150 mots</span></div>
-          <span class="statut">Lu</span>
-        </div>
-        <div class="etape current">
-          <div class="repere">2</div>
-          <div class="etape-texte"><strong>The Little Prince</strong><span>A. de Saint-Exupéry  ·  B1  ·  + 210 mots</span></div>
-          <span class="statut">En cours</span>
-        </div>
-        <div class="etape">
-          <div class="repere">3</div>
-          <div class="etape-texte"><strong>Animal Farm</strong><span>George Orwell  ·  B1  ·  + 340 mots</span></div>
-          <span class="statut">À venir</span>
-        </div>
-        <div class="etape cible">
-          <div class="repere">4</div>
-          <div class="etape-texte"><strong>Pride and Prejudice</strong><span>Jane Austen  ·  C1  ·  + 1 250 mots</span></div>
-          <span class="tag-cible">Livre cible</span>
-        </div>
-      </div>
+      <div class="etapes"></div>
     </div>
-    <a class="btn-filled" href="#parcours" style="text-decoration:none">Choisir une cible et calculer un chemin</a>
+    <a class="btn-filled" id="current-path-link" href="/coverage-graph.html" style="text-decoration:none">Trouver un chemin dans le graphe</a>
   </div>
 
   <!-- Exploration -->
@@ -192,7 +171,7 @@
     </div>
     <div class="exploration-promo-actions">
       <a class="btn-filled" href="#exploration">Voir les livres accessibles</a>
-      <a class="btn-outline" href="/document-graph.html">Graphe des livres</a>
+      <a class="btn-outline" href="/coverage-graph.html">Graphe des livres</a>
     </div>
   </div>
 </section>
@@ -236,156 +215,6 @@
   </aside>
 </section>
 
-<!-- ======================= PAGE PARCOURS ======================= -->
-<section class="page" id="parcours" aria-label="Parcours">
-  <h1 class="page-title">Parcours</h1>
-  <p class="page-subtitle">Choisissez une cible, testez votre vocabulaire initial et observez le chemin calculé</p>
-  <a class="chip-vocab" href="#profil" style="text-decoration:none" title="Retour au profil">Niveau B2  ·  3 200 mots connus  ·  Objectif : Pride and Prejudice</a>
-
-  <div class="card workflow">
-    <div>
-      <div class="card-title">Calculer un parcours de lecture</div>
-    </div>
-    <div class="workflow-controls">
-      <label for="target-book-search">Livre cible
-        <input id="target-book-search" type="search" placeholder="Rechercher par titre ou auteur" autocomplete="off" aria-controls="target-book-results" aria-describedby="target-book-search-status" disabled>
-      </label>
-      <label for="path-threshold">Compréhension minimale <span class="threshold-value"><output id="threshold-value">75</output> %</span>
-        <input id="path-threshold" type="range" min="0" max="100" step="1" value="75">
-      </label>
-      <button class="btn-filled" id="calculate-path" type="button">Calculer le chemin</button>
-    </div>
-    <p class="book-search-status" id="target-book-search-status" role="status" aria-live="polite">Chargement des livres…</p>
-    <ul class="book-search-results" id="target-book-results" aria-label="Résultats de recherche pour le livre cible" hidden></ul>
-    <p class="workflow-status" id="path-status" role="status" aria-live="polite">Choisis un livre cible puis lance le calcul.</p>
-    <div class="workflow-results" id="path-results" aria-live="polite"></div>
-  </div>
-
-  <div class="card graphe" hidden>
-    <div class="card-title titre">Graphe des parcours</div>
-    <div class="sous muted">Chaque livre affiche le % de mots que vous connaissez déjà</div>
-
-    <!-- Flèches des chemins -->
-    <svg width="1220" height="916" viewBox="0 0 1220 916">
-      <defs>
-        <marker id="a-or" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1L10 6L2 11" fill="none" stroke="#e88c28" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
-        <marker id="a-gr" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1L10 6L2 11" fill="none" stroke="#389b48" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
-        <marker id="a-bl" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 1L10 6L2 11" fill="none" stroke="#3b6fd8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
-      </defs>
-      <g stroke="#e88c28" stroke-width="2.5" fill="none" marker-end="url(#a-or)">
-        <line x1="104" y1="371" x2="263" y2="260"/>
-        <line x1="474" y1="178" x2="511" y2="172"/>
-        <line x1="774" y1="188" x2="821" y2="201"/>
-        <line x1="993" y1="294" x2="1041" y2="387"/>
-      </g>
-      <g stroke="#389b48" stroke-width="2.5" fill="none" marker-end="url(#a-gr)">
-        <line x1="104" y1="384" x2="441" y2="383"/>
-        <line x1="704" y1="334" x2="821" y2="292"/>
-        <line x1="977" y1="302" x2="1025" y2="396"/>
-      </g>
-      <g stroke="#3b6fd8" stroke-width="2.5" fill="none" marker-end="url(#a-bl)">
-        <line x1="104" y1="400" x2="251" y2="514"/>
-        <line x1="454" y1="611" x2="491" y2="621"/>
-        <line x1="754" y1="640" x2="791" y2="635"/>
-        <line x1="974" y1="556" x2="1013" y2="511"/>
-      </g>
-    </svg>
-
-    <div class="legende">
-      <span><i class="dot bg-easy"></i>≥ 88 % facile</span>
-      <span><i class="dot bg-mid"></i>80–87 % moyen</span>
-      <span><i class="dot bg-hard"></i>&lt; 80 % difficile</span>
-    </div>
-
-    <div class="depart">
-      <div class="cercle"></div>
-      <b>Vous</b><small>3 200 mots</small><em>B2</em>
-    </div>
-
-    <button class="node" style="left:220px;top:150px">
-      <i class="cov"></i><span class="t">Charlotte's Web</span><span class="m">E. B. White  ·  A2  ·  184 p.</span>
-      <span class="bar"><i class="bg-easy" style="width:92%"></i></span><span class="pct easy">92 %</span><span class="n">+150 mots nouveaux</span>
-    </button>
-    <button class="node" style="left:520px;top:96px">
-      <i class="cov"></i><span class="t">The Little Prince</span><span class="m">A. de Saint-Exupéry  ·  B1  ·  96 p.</span>
-      <span class="bar"><i class="bg-easy" style="width:89%"></i></span><span class="pct easy">89 %</span><span class="n">+210 mots nouveaux</span>
-    </button>
-    <button class="node selected" style="left:830px;top:190px">
-      <i class="cov"></i><span class="t">Animal Farm</span><span class="m">George Orwell  ·  B1  ·  112 p.</span>
-      <span class="bar"><i class="bg-mid" style="width:85%"></i></span><span class="pct mid">85 %</span><span class="n">+340 mots nouveaux</span>
-    </button>
-    <button class="node" style="left:450px;top:330px">
-      <i class="cov"></i><span class="t">Of Mice and Men</span><span class="m">John Steinbeck  ·  B1  ·  107 p.</span>
-      <span class="bar"><i class="bg-mid" style="width:87%"></i></span><span class="pct mid">87 %</span><span class="n">+290 mots nouveaux</span>
-    </button>
-    <button class="node target" style="left:940px;top:400px">
-      <i class="cov"></i><span class="t">Pride and Prejudice</span><span class="m">Jane Austen  ·  C1  ·  432 p.</span>
-      <span class="bar"><i class="bg-hard" style="width:72%"></i></span><span class="pct hard">72 %</span><span class="n">+1250 mots nouveaux</span>
-      <span class="badge-cible">Livre cible</span>
-    </button>
-    <button class="node" style="left:200px;top:520px">
-      <i class="cov"></i><span class="t">Holes</span><span class="m">Louis Sachar  ·  A2  ·  233 p.</span>
-      <span class="bar"><i class="bg-easy" style="width:91%"></i></span><span class="pct easy">91 %</span><span class="n">+180 mots nouveaux</span>
-    </button>
-    <button class="node" style="left:500px;top:610px">
-      <i class="cov"></i><span class="t">The Giver</span><span class="m">Lois Lowry  ·  B1  ·  180 p.</span>
-      <span class="bar"><i class="bg-mid" style="width:86%"></i></span><span class="pct mid">86 %</span><span class="n">+260 mots nouveaux</span>
-    </button>
-    <button class="node" style="left:800px;top:560px">
-      <i class="cov"></i><span class="t">Wonder</span><span class="m">R. J. Palacio  ·  B2  ·  310 p.</span>
-      <span class="bar"><i class="bg-mid" style="width:84%"></i></span><span class="pct mid">84 %</span><span class="n">+320 mots nouveaux</span>
-    </button>
-
-    <!-- Comparaison des chemins -->
-    <div class="comparaison">
-      <div class="head"><span>Chemin</span><span>Livres</span><span>Durée estimée</span><span>Difficulté</span><span>Mots appris</span><span></span></div>
-      <hr>
-      <div class="row reco" style="top:42px">
-        <span class="nom"><svg width="46" height="14" viewBox="0 0 46 14" fill="none" style="flex-shrink:0"><path d="M1 7H44M37 1L44 7L37 13" stroke="#389b48" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Chemin le plus court</span><span>2 livres</span><span>≈ 7 h</span>
-        <span class="diff"><i class="dot bg-easy"></i><i class="dot bg-easy"></i><i class="dot bg-easy"></i><span class="lbl">Moyenne</span></span>
-        <span>+ 630 mots</span><span><span class="badge-reco" style="display:inline-block">Recommandé</span></span>
-      </div>
-      <div class="row" style="top:78px">
-        <span class="nom"><svg width="46" height="14" viewBox="0 0 46 14" fill="none" style="flex-shrink:0"><path d="M1 7H44M37 1L44 7L37 13" stroke="#e88c28" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Chemin progressif</span><span>3 livres</span><span>≈ 12 h</span>
-        <span class="diff"><i class="dot bg-mid"></i><i class="dot bg-mid"></i><i class="dot" style="background:#e7e0ec"></i><span class="lbl">Facile</span></span>
-        <span>+ 700 mots</span><span></span>
-      </div>
-      <div class="row" style="top:114px">
-        <span class="nom"><svg width="46" height="14" viewBox="0 0 46 14" fill="none" style="flex-shrink:0"><path d="M1 7H44M37 1L44 7L37 13" stroke="#3b6fd8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Chemin le plus doux</span><span>3 livres</span><span>≈ 15 h</span>
-        <span class="diff"><i class="dot" style="background:#3b6fd8"></i><i class="dot" style="background:#3b6fd8"></i><i class="dot" style="background:#e7e0ec"></i><span class="lbl">Très facile</span></span>
-        <span>+ 760 mots</span><span></span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Détails du livre -->
-  <div class="card details" hidden>
-    <div class="surtitre">Livre sélectionné</div>
-    <div class="gros-cov">ANIMAL<br>FARM</div>
-    <h2>Animal Farm</h2>
-    <div class="auteur">George Orwell  ·  1945</div>
-    <div class="genres"><span class="pill">Fable politique</span><span class="pill">Classique</span><span class="pill">Satire</span></div>
-    <div class="infos">Niveau B1  ·  112 pages  ·  ≈ 3 h de lecture</div>
-    <div class="pct-box">
-      <span class="big mid">85 %</span>
-      <span class="l1">de mots connus</span>
-      <span class="l2">+ 340 mots nouveaux</span>
-      <span class="bar"><i class="bg-mid" style="width:255px"></i></span>
-    </div>
-    <div class="h3" style="top:304px">Résumé</div>
-    <p class="resume">Les animaux d’une ferme anglaise chassent leur fermier et prennent le pouvoir. Au début, tous sont égaux… mais les cochons prennent peu à peu le contrôle. Une fable courte sur le pouvoir et la révolution.</p>
-    <div class="h3" style="top:444px">Mots nouveaux à apprendre</div>
-    <div class="mots">
-      <span class="mot">rebellion</span><span class="mot">comrade</span><span class="mot">tyranny</span><span class="mot">windmill</span><span class="mot">slaughter</span>
-      <span class="mot">commandment</span><span class="mot">harvest</span><span class="mot more">+ 333</span>
-    </div>
-    <div class="h3" style="top:574px">Dans vos chemins</div>
-    <div class="dans" style="top:608px"><svg width="38" height="14" viewBox="0 0 38 14" fill="none" style="flex-shrink:0"><path d="M1 7H36M29 1L36 7L29 13" stroke="#389b48" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Chemin le plus court — livre 2 sur 2</div>
-    <div class="dans" style="top:638px"><svg width="38" height="14" viewBox="0 0 38 14" fill="none" style="flex-shrink:0"><path d="M1 7H36M29 1L36 7L29 13" stroke="#e88c28" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Chemin progressif — livre 3 sur 3</div>
-    <button class="btn-filled">Commencer ce livre</button>
-  </div>
-</section>
-
 <!-- ======================= PAGE LIVRES LUS ======================= -->
 <section class="page" id="lectures" aria-label="Livres lus">
   <h1 class="page-title">Mes livres lus</h1>
@@ -408,10 +237,10 @@
 
   <div class="card read-state-card">
     <div>
-      <div class="surtitre">Vocabulaire initial</div>
-      <div class="card-title" style="margin-top:8px">Ajouter ou retirer un livre</div>
+      <div class="surtitre">Historique de lecture</div>
+      <div class="card-title" style="margin-top:8px">Marquer un livre comme lu</div>
     </div>
-    <p class="help">Marquer un livre comme lu ajoute son vocabulaire à l’état initial. Tu peux annuler le marquage à tout moment.</p>
+    <p class="help">Gère ici ton historique de lecture. Les livres déjà lus sont exclus des parcours proposés depuis le graphe directionnel.</p>
     <label for="read-book-search">Rechercher par titre ou auteur
       <input id="read-book-search" type="search" placeholder="Ex. Jane Austen" autocomplete="off" aria-controls="read-book-results" aria-describedby="read-book-search-status" disabled>
     </label>

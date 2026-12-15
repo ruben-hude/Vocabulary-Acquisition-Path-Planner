@@ -6,8 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from app.models import (
-    CurrentPath,
-    PathStep,
+    DirectionalPathSelection,
     Preferences,
     Profile,
     ReadBook,
@@ -25,6 +24,7 @@ BOOKS_PATH = PROJECT_ROOT / "data" / "raw" / "gutenberg_books"
 HISTORY_PATH = PROJECT_ROOT / "data" / "processed" / "reading_history.json"
 PREFS_PATH = PROJECT_ROOT / "data" / "processed" / "user_preferences.json"
 PROFILE_PATH = PROJECT_ROOT / "data" / "processed" / "profile.json"
+CURRENT_PATH_PATH = PROJECT_ROOT / "data" / "processed" / "current_path.json"
 DEFAULT_PROFILE_NAME = "Camille"
 
 MONTH_NAMES = [
@@ -214,59 +214,21 @@ def set_book_read_state(book_id: int, is_read: bool) -> None:
         history.mark_unread(book_path.name, source_path)
 
 
-def get_current_path() -> CurrentPath:
-    """Construit un parcours progressif à partir des prochains livres disponibles non lus."""
-    vocab, _, _, _, _, _ = _compute_learner_state()
-    history_store = ReadingHistory(HISTORY_PATH)
-
-    candidates: list[tuple[float, int, str]] = []
-    if BOOKS_PATH.exists():
-        for file in sorted(BOOKS_PATH.glob("*.txt")):
-            book_id = file.stem
-            if history_store.is_read(book_id):
-                continue
-            media = Media.from_text_file(file)
-            known_pct = vocab.know_percentage(media)
-            # Nombre de groupes de mots pas encore connus dans ce livre
-            unseen = sum(
-                1 for wg in media.word_group_occurrences if wg not in vocab.known_words
-            )
-            candidates.append((known_pct, unseen, book_id))
-
-    # Tri du plus accessible (plus haut % connu) au plus difficile (futur livre cible)
-    candidates.sort(key=lambda item: item[0], reverse=True)
-    selected = candidates[:4]
-
-    if not selected:
-        return CurrentPath(
-            target_id="none",
-            target_title="Aucun livre disponible",
-            path_type="progressive",
-            steps=[],
-        )
-
-    steps: list[PathStep] = []
-    for idx, (known_pct, unseen, book_id) in enumerate(selected):
-        is_last = idx == len(selected) - 1
-        status = "target" if is_last else ("in_progress" if idx == 0 else "upcoming")
-        steps.append(
-            PathStep(
-                book_id=book_id,
-                title=_format_title(book_id),
-                author="Project Gutenberg",
-                level="C1" if is_last else ("B2" if known_pct < 0.85 else "B1"),
-                new_words=unseen,
-                status=status,
-            )
-        )
-
-    target_step = steps[-1]
-    return CurrentPath(
-        target_id=target_step.book_id,
-        target_title=target_step.title,
-        path_type="progressive",
-        steps=steps,
+def get_current_path() -> DirectionalPathSelection | None:
+    if not CURRENT_PATH_PATH.exists():
+        return None
+    return DirectionalPathSelection.model_validate_json(
+        CURRENT_PATH_PATH.read_text(encoding="utf-8")
     )
+
+
+def save_current_path(path: DirectionalPathSelection) -> DirectionalPathSelection:
+    CURRENT_PATH_PATH.parent.mkdir(parents=True, exist_ok=True)
+    CURRENT_PATH_PATH.write_text(
+        json.dumps(path.model_dump(), indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return path
 
 
 def get_preferences() -> Preferences:
