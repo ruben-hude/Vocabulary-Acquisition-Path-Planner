@@ -23,10 +23,30 @@ html,
       }
       #controls {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
         padding: 8px 10px;
+      }
+      #refresh-books {
+        border: 0;
+        border-radius: 6px;
+        padding: 8px 12px;
+        background: #6a3d9a;
+        color: #fff;
+        font: inherit;
+        cursor: pointer;
+      }
+      #refresh-books:hover:not(:disabled) {
+        background: #542f7b;
+      }
+      #refresh-books:disabled {
+        cursor: wait;
+        opacity: 0.65;
+      }
+      #exploration-status {
+        font-size: 12px;
       }
       #similarity-legend {
         display: flex;

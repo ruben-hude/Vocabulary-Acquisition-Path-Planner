@@ -4,13 +4,8 @@
     profile: "/api/profile",
     readBooks: "/api/read-books",
     books: "/api/books",
-<<<<<<< HEAD
-    book: "/api/book",
-    currentPath: "/api/current-path",
-=======
     bookInfo: "/api/book-info",
-    path: "/api/path",
->>>>>>> origin/main
+    currentPath: "/api/current-path",
   };
 
   let booksById = new Map();
@@ -77,6 +72,13 @@
   function renderExplorationBook(book, similarity) {
     const details = document.querySelector("#exploration-book-details");
     const status = document.querySelector("#exploration-book-status");
+    const targetButton = el(
+      "button",
+      "btn-filled exploration-book-target",
+      "Définir comme livre cible",
+    );
+    targetButton.type = "button";
+    targetButton.addEventListener("click", () => selectTargetBook(book));
     const metadata = [
       el("p", "exploration-book-meta", `Auteur : ${book.author}`),
     ];
@@ -95,7 +97,8 @@
       bookLink(el("h2", "exploration-book-title", book.title), book.id),
       ...metadata,
       el("p", "exploration-book-similarity",
-        `Vocabulaire connu : ${(similarity * 100).toFixed(1)} %`)
+        `Vocabulaire connu : ${(similarity * 100).toFixed(1)} %`),
+      targetButton
     );
     details.hidden = false;
     status.hidden = true;
@@ -374,18 +377,7 @@
     );
   }
 
-<<<<<<< HEAD
-  function populateBookControls(catalog, readBooks) {
-    booksById = new Map(catalog.map(book => [String(book.id), book]));
-=======
-  function renderWorkflowSteps(steps) {
-    document.querySelector("#path-results").replaceChildren(
-      ...steps.map(createPathStep)
-    );
-  }
-
   function initializeBookControls(readBooks) {
->>>>>>> origin/main
     readBookIds = new Set(readBooks.map(book => normalizeBookId(book.id)));
 
     document.querySelector("#read-book-search").disabled = false;
@@ -473,6 +465,10 @@
     }
   }
 
+  function selectTargetBook(book) {
+    location.href = `/coverage-graph.html?target_id=${encodeURIComponent(book.id)}`;
+  }
+
   function selectReadBook(book) {
     selectedReadBookId = String(book.id);
     document.querySelector("#read-book-results").hidden = true;
@@ -553,25 +549,16 @@
   // ---------- Lancement ----------
   async function init() {
     try {
-<<<<<<< HEAD
-      const [profile, readBooks, catalogData, savedPath] = await Promise.all([
+      const [profile, readBooks, , savedPath] = await Promise.all([
         getJSON(API.profile),
         getJSON(API.readBooks),
-        getJSON(API.books),
+        loadBookCatalog(),
         getJSON(API.currentPath),
       ]);
-      populateBookControls(catalogData.books, readBooks);
+      initializeBookControls(readBooks);
       currentPath = savedPath;
       const target = currentPath && booksById.get(String(currentPath.target_id));
       renderProfile(profile, target?.title ?? "aucun");
-=======
-      const [profile, readBooks] = await Promise.all([
-        getJSON(API.profile),
-        getJSON(API.readBooks),
-      ]);
-      initializeBookControls(readBooks);
-      renderProfile(profile, "aucun");
->>>>>>> origin/main
       if (location.hash === "#modifier-profil") prepareProfileEditor();
       renderReadBooks(readBooks);
       renderReadHistory(readBooks);
@@ -582,31 +569,7 @@
     }
   }
 
-<<<<<<< HEAD
-  document.querySelector("#read-book-search").addEventListener("input", event => {
-=======
-  document.querySelector("#target-book-search").addEventListener("input", async event => {
-    selectedTargetBookId = "";
-    renderPath(null);
-    renderWorkflowSteps([]);
-    setPathStatus("Choisis un livre cible puis lance le calcul.");
-    document.querySelector("#target-book-search-status").textContent =
-      "Chargement du catalogue de livres…";
-    try {
-      await loadBookCatalog();
-      renderBookSearchResults(
-        event.target.value,
-        "target-book-results",
-        "target-book-search-status",
-        selectTargetBook
-      );
-    } catch (error) {
-      document.querySelector("#target-book-search-status").textContent =
-        `Impossible de charger les livres : ${error.message}`;
-    }
-  });
   document.querySelector("#read-book-search").addEventListener("input", async event => {
->>>>>>> origin/main
     selectedReadBookId = "";
     updateReadBookAction();
     document.querySelector("#read-book-search-status").textContent =
