@@ -20,17 +20,34 @@ target level/media while taking the cost of each piece of media into account.
 
 ## Setting up the environment
 
-Create and activate a virtual environment from the project root.
+### Using Docker (recommended)
+
+Install Docker Desktop, launch it then run the following command from the project root:
+
+```bash
+docker compose up --build
+```
+
+The first run builds the image and installs the Python dependencies. Docker
+reuses the built image on subsequent runs, so the libraries are not installed
+again each time. The project data directory is mounted from your computer, so
+changes to the data remain available after stopping the container.
+
+Open <http://127.0.0.1:8000/> to use the application. Press `Ctrl+C` to stop it,
+or run `docker compose down` in another terminal. If you change the Python
+dependencies, rebuild the image with `docker compose up --build`.
+
+### Local Python environment
+
+Alternatively, create and activate a virtual environment from the project
+root, then install the dependencies from the shared requirements file.
 
 ### Windows (PowerShell)
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install pandas
-pip install openpyxl
-pip install pytest
-pip install "fastapi[standard]"
+pip install -r requirements.txt
 ```
 
 ### macOS and Linux
@@ -38,10 +55,7 @@ pip install "fastapi[standard]"
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install pandas
-pip install openpyxl
-pip install pytest
-pip install "fastapi[standard]"
+pip install -r requirements.txt
 ```
 
 Run the test suite from the project root.
@@ -191,6 +205,13 @@ Because the graph and vocabulary state may become large, approximate or
 recursive approaches may also be useful. The project should avoid assuming
 that the problem always satisfies the conditions required for a straightforward
 shortest-path solution.
+
+## Outlooks
+- Add movies or TV shows suggestions by using the dialogues, must adapt the word exposure to integrate it to the known vocabulary and may be adapt the threshold. Indeed a movie might be easier to understand than a book even if the user does not master 95% of the vocabulary thanks to the context given by the staging.
+- In a real use, how manage the database. Must the user download every single book ? 
+- Maybe adapt the word exposure before adding a word to the known vocabulary and sharpen the the understanding model.
+- Add several languages available.
+- Lead user experiments by letting people use the system for several hours, days or weeks and conclude about the usefulness of the system.
 
 ## Open Questions
 

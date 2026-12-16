@@ -7,6 +7,8 @@
     book: "/api/book",
     currentPath: "/api/current-path",
     preferences: "/api/preferences",
+    bookInfo: "/api/book-info",
+    currentPath: "/api/current-path",
   };
 
   let booksById = new Map();
@@ -73,6 +75,13 @@
   function renderExplorationBook(book, similarity) {
     const details = document.querySelector("#exploration-book-details");
     const status = document.querySelector("#exploration-book-status");
+    const targetButton = el(
+      "button",
+      "btn-filled exploration-book-target",
+      "Définir comme livre cible",
+    );
+    targetButton.type = "button";
+    targetButton.addEventListener("click", () => selectTargetBook(book));
     const metadata = [
       el("p", "exploration-book-meta", `Auteur : ${book.author}`),
     ];
@@ -84,7 +93,8 @@
       bookLink(el("h2", "exploration-book-title", book.name), book.id),
       ...metadata,
       el("p", "exploration-book-similarity",
-        `Vocabulaire connu : ${(similarity * 100).toFixed(1)} %`)
+        `Vocabulaire connu : ${(similarity * 100).toFixed(1)} %`),
+      targetButton
     );
     details.hidden = false;
     status.hidden = true;
@@ -416,6 +426,7 @@
 
   function populateBookControls(catalog, readBooks) {
     booksById = new Map(catalog.map(book => [String(book.id), book]));
+  function initializeBookControls(readBooks) {
     readBookIds = new Set(readBooks.map(book => normalizeBookId(book.id)));
 
     document.querySelector("#read-book-search").disabled = false;
@@ -484,6 +495,10 @@
     } else {
       searchStatus.textContent = `${matches.length} résultat${matches.length > 1 ? "s" : ""}.`;
     }
+  }
+
+  function selectTargetBook(book) {
+    location.href = `/coverage-graph.html?target_id=${encodeURIComponent(book.id)}`;
   }
 
   function selectReadBook(book) {
@@ -568,11 +583,11 @@
       const [profile, readBooks, catalogData, savedPath, preferences] = await Promise.all([
         getJSON(API.profile),
         getJSON(API.readBooks),
-        getJSON(API.books),
+        loadBookCatalog(),
         getJSON(API.currentPath),
         getJSON(API.preferences),
       ]);
-      populateBookControls(catalogData.books, readBooks);
+      initializeBookControls(readBooks);
       currentPath = savedPath;
       currentPreferences = preferences;
       renderProfile(profile);
@@ -589,7 +604,7 @@
     }
   }
 
-  document.querySelector("#read-book-search").addEventListener("input", event => {
+  document.querySelector("#read-book-search").addEventListener("input", async event => {
     selectedReadBookId = "";
     updateReadBookAction();
     renderBookSearchResults(
