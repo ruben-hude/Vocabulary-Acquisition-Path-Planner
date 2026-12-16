@@ -119,6 +119,16 @@ data.
 ![Directed graph](images/graphe-directionnel.png)
 
 *Screenshot of the loaded graph: 1,010 pounds and 4,370 arrows in this environment.*
+
+![Directed graph](images/sélection-livre.png)
+*Screenshot of selected book thanks to the search bar, their "Frankenstein or the modern Prometheus" has been selected as the target book*
+
+![Directed graph](images/parcours-proposé.png)
+*Screenshot of one among the five paths suggested*
+
+![Directed graph](images/accès-fiche-livre.png)
+*The algorithm suggest an intermediary book, the user can access to the cover and a resume by clicking on the book name on the right of the screen*
+
 ## Data and Availability
 
 The pages use the FastAPI API to load and update the profile,
