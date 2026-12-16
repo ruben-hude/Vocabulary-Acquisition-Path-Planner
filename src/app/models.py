@@ -1,5 +1,9 @@
 from pydantic import BaseModel, Field, model_validator
 
+from vocabulary_acquisition_path_planner.search.coverage_graph import (
+    DEFAULT_MIN_COVERAGE,
+)
+
 
 class VocabularyPoint(BaseModel):
     month: str
@@ -57,6 +61,11 @@ class DirectionalPathSelection(BaseModel):
 class Preferences(BaseModel):
     genres: list[str]
     favorite_books: list[str]
+    min_coverage: float = Field(
+        default=DEFAULT_MIN_COVERAGE,
+        ge=0.0,
+        le=1.0,
+    )
 
 
 class Node(BaseModel):

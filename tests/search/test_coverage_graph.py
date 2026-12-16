@@ -2,6 +2,7 @@ import pytest
 
 from vocabulary_acquisition_path_planner.search.coverage_graph import (
     CoverageGraph,
+    DEFAULT_MIN_COVERAGE,
 )
 
 
@@ -63,6 +64,32 @@ def test_coverage_graph_uses_directional_edges_and_skips_zero_coverage():
     )[0].book_ids == ("a", "b")
     assert graph.shortest_paths("b", "a") == ()
     assert graph.shortest_paths("a", "c") == ()
+
+
+def test_shortest_paths_default_to_the_configured_coverage_threshold():
+    graph = CoverageGraph({
+        "a": {
+            "target": DEFAULT_MIN_COVERAGE - 0.01,
+            "b": DEFAULT_MIN_COVERAGE,
+        },
+        "b": {"target": DEFAULT_MIN_COVERAGE},
+        "target": {},
+    })
+
+    paths = graph.shortest_paths("a", "target")
+
+    assert [path.book_ids for path in paths] == [("a", "b", "target")]
+
+
+def test_profile_paths_default_to_the_configured_coverage_threshold():
+    graph = CoverageGraph({"a": {"target": 0.99}, "target": {}})
+
+    paths = graph.shortest_paths_from_profile(
+        {"a": DEFAULT_MIN_COVERAGE - 0.01},
+        "target",
+    )
+
+    assert paths == ()
 
 
 def test_coverage_graph_returns_empty_path_when_source_is_target():

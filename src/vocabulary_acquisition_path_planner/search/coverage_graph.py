@@ -8,6 +8,9 @@ from math import isfinite
 from typing import Mapping
 
 
+DEFAULT_MIN_COVERAGE = 0.95
+
+
 @dataclass(frozen=True)
 class CoveragePath:
     """A path and its directional coverage at each transition."""
@@ -58,7 +61,7 @@ class CoverageGraph:
         target_id: str,
         *,
         k: int = 5,
-        min_coverage: float = 0.9,
+        min_coverage: float = DEFAULT_MIN_COVERAGE,
     ) -> tuple[CoveragePath, ...]:
         """Return up to ``k`` loopless paths, ordered by edge count."""
         if source_id not in self.scores or target_id not in self.scores:
@@ -92,7 +95,7 @@ class CoverageGraph:
         target_id: str,
         *,
         k: int = 5,
-        min_coverage: float = 0.9,
+        min_coverage: float = DEFAULT_MIN_COVERAGE,
         excluded_book_ids: tuple[str, ...] = (),
     ) -> tuple[CoveragePath, ...]:
         """Return shortest paths from a virtual learner-profile source."""

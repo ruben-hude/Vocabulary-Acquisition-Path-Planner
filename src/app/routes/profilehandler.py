@@ -1,4 +1,3 @@
-import os
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.models import (
@@ -8,11 +7,8 @@ from app.models import (
     ProfileNameUpdate,
     ReadBook,
 )
-from app.services import fake_data, real_data
-
-# Si USE_FAKE_DATA=1 dans le terminal, on utilise fake_data, sinon real_data
-USE_FAKE = os.getenv("USE_FAKE_DATA", "0") == "1"
-data_service = fake_data if USE_FAKE else real_data
+from app.services import real_data
+from app.services.data_provider import data_service
 
 router = APIRouter(prefix="/api", tags=["profile"])
 
