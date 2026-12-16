@@ -207,11 +207,11 @@ that the problem always satisfies the conditions required for a straightforward
 shortest-path solution.
 
 ## Outlooks
--Add movies or TV shows suggestions by using the dialogues, must adapt the word exposure to integrate it to the known vocabulary and may be adapt the threshold. Indeed a movie might be easier to understand than a book even if the user does not master 95% of the vocabulary thanks to the context given by the staging.
--In a real use, how manage the database. Must the user download every single book ? 
--Maybe adapt the word exposure before adding a word to the known vocabulary and sharpen the the understanding model.
--Add several languages available.
--Lead user experiments by letting people use the system for several hours, days or weeks and conclude about the usefulness of the system.
+- Add movies or TV shows suggestions by using the dialogues, must adapt the word exposure to integrate it to the known vocabulary and may be adapt the threshold. Indeed a movie might be easier to understand than a book even if the user does not master 95% of the vocabulary thanks to the context given by the staging.
+- In a real use, how manage the database. Must the user download every single book ? 
+- Maybe adapt the word exposure before adding a word to the known vocabulary and sharpen the the understanding model.
+- Add several languages available.
+- Lead user experiments by letting people use the system for several hours, days or weeks and conclude about the usefulness of the system.
 
 ## Open Questions
 
