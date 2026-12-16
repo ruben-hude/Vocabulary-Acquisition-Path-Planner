@@ -18,7 +18,7 @@
   /* ---------- Éléments communs ---------- */
   .page-title{position:absolute;left:60px;top:36px;font-size:34px;font-weight:700}
   .page-subtitle{position:absolute;left:60px;top:82px;font-size:17px;color:var(--on-surface-variant)}
-  .chip-vocab{position:absolute;left:1300px;top:40px;width:560px;height:48px;border-radius:24px;background:var(--primary-container);
+  .chip-vocab{position:absolute;top:40px;right:60px;width:fit-content;height:48px;border-radius:24px;background:var(--primary-container);
     display:flex;align-items:center;padding:0 22px;color:var(--primary);font-size:16px;font-weight:500;white-space:pre}
   .card{position:absolute;background:var(--surface);border:1px solid var(--outline);border-radius:24px;overflow:hidden}
   .card-title{font-size:20px;font-weight:500}
@@ -40,6 +40,7 @@
 
   .profile-edit-back{position:absolute;left:1600px;top:40px;width:220px;height:48px;border-radius:24px;font-size:15px;text-decoration:none}
   .profile-edit-card{left:40px;top:124px;width:1220px;height:420px;padding:40px;display:flex;flex-direction:column;gap:32px}
+  .coverage-settings-card{left:40px;top:570px;width:1220px;height:380px;padding:40px;display:flex;flex-direction:column;gap:20px}
   .profile-edit-title{margin-top:8px}
   #profile-form{display:flex;flex-direction:column;gap:16px;max-width:560px}
   #profile-form label{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:500}
@@ -48,6 +49,12 @@
   .profile-edit-status{min-height:20px;font-size:14px;color:var(--red)}
   .profile-edit-actions{display:flex;justify-content:flex-end;gap:12px}
   .profile-edit-actions .btn-outline,.profile-edit-actions .btn-filled{width:180px;height:48px;border-radius:24px;font-size:15px;text-decoration:none}
+  .coverage-settings-help{max-width:900px;color:var(--on-surface-variant);font-size:15px;line-height:1.5}
+  #coverage-settings-form{display:flex;flex-direction:column;gap:14px;max-width:860px}
+  #coverage-settings-form label{font-size:14px;font-weight:500}
+  #minimum-coverage{width:100%;accent-color:var(--primary)}
+  #minimum-coverage:focus-visible{outline:2px solid var(--primary);outline-offset:4px}
+  #coverage-settings-form .profile-edit-actions{margin-top:2px}
 
   .vocab{left:40px;top:264px;width:1220px;height:390px;padding:28px;display:flex;flex-direction:column;gap:16px}
   .vocab-head{display:flex;justify-content:space-between;align-items:center}

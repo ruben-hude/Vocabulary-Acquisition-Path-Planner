@@ -28,27 +28,7 @@ python scripts\find_book_path.py data\raw\gutenberg_books\book_1342.txt data\raw
 
 ## Available Scripts
 
-### 1. `build_document_graph.py`
-Builds the symmetric top-five Jaccard graph used by `/api/document-graph` and
-`/api/document-path/{target_id}`. Run it again after changing the downloaded
-books or the word-family registry.
-
-On Windows (PowerShell):
-```powershell
-$env:PYTHONPATH="src"
-python scripts\build_document_graph.py
-```
-
-On macOS and Linux:
-```bash
-export PYTHONPATH=src
-python3 scripts/build_document_graph.py
-```
-
-The generated `data/processed/document_graph.json` is local build output and
-is not committed. Restart the application after rebuilding the artifact.
-
-### 2. `find_book_path.py`
+### 1. `find_book_path.py`
 Finds an optimal reading path between a source book and a target book using available books in the corpus.
 
 * **Positional Arguments:**
@@ -64,7 +44,7 @@ Finds an optimal reading path between a source book and a target book using avai
   PYTHONPATH=src python3 scripts/find_book_path.py data/raw/gutenberg_books/book_1342.txt data/raw/gutenberg_books/book_11.txt
   ```
 
-### 3. `booksimilaritytoJSON.py`
+### 2. `booksimilaritytoJSON.py`
 Precomputes directional word-group occurrence coverage for every pair of
 downloaded books in `data/raw/similarity_books.json`. The source book's
 recognized word groups determine what fraction of the target book's
@@ -78,7 +58,7 @@ Run it again after changing the downloaded books or the word-family registry:
 PYTHONPATH=src python3 scripts/booksimilaritytoJSON.py
 ```
 
-### 4. `build_coverage_graph.py`
+### 3. `build_coverage_graph.py`
 Filters the precomputed coverage matrix to books currently in the corpus and
 saves a versioned graph artifact in `data/processed/coverage_graph.json`.
 Run it after generating or updating `similarity_books.json`, and after changes
@@ -91,7 +71,7 @@ PYTHONPATH=src python3 scripts/build_coverage_graph.py
 The application verifies the artifact against the current corpus and registry
 before using it. Rebuild the graph after modifying either source.
 
-### 5. `find_non_obvious_book_path.py`
+### 4. `find_non_obvious_book_path.py`
 Scans available books in `data/raw/gutenberg_books/` to find a source and target pair where direct reading is insufficient, but a valid multi-step learning path exists.
 
 * **This script takes no command-line arguments.** Configuration variables (directory, threshold, time limit) are defined at the top of the file.
@@ -103,7 +83,7 @@ Scans available books in `data/raw/gutenberg_books/` to find a source and target
 
 ---
 
-### 4. `enrich_book_details.py`
+### 5. `enrich_book_details.py`
 Adds the Project Gutenberg number (`gutenberg_id`), a back-cover description
 (`description`) and a cover link (`cover_url`) to each book in
 `data/books_metadata.json`. The Gutenberg number is found with the Gutenberg

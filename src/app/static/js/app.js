@@ -4,13 +4,16 @@
     profile: "/api/profile",
     readBooks: "/api/read-books",
     books: "/api/books",
+    book: "/api/book",
+    currentPath: "/api/current-path",
+    preferences: "/api/preferences",
     bookInfo: "/api/book-info",
     currentPath: "/api/current-path",
   };
 
   let booksById = new Map();
-  let bookCatalogPromise = null;
   let currentProfile = null;
+  let currentPreferences = null;
   let currentPath = null;
   let readBookIds = new Set();
   let selectedReadBookId = "";
@@ -85,16 +88,9 @@
     if (book.date !== null && book.date !== undefined) {
       metadata.push(el("p", "exploration-book-meta", `Première publication : ${book.date}`));
     }
-    if (book.word_count) {
-      metadata.push(el("p", "exploration-book-meta",
-        `${Number(book.word_count).toLocaleString("fr-FR")} mots`));
-    }
-    if (book.description) {
-      metadata.push(el("p", "exploration-book-meta", book.description));
-    }
 
     details.replaceChildren(
-      bookLink(el("h2", "exploration-book-title", book.title), book.id),
+      bookLink(el("h2", "exploration-book-title", book.name), book.id),
       ...metadata,
       el("p", "exploration-book-similarity",
         `Vocabulaire connu : ${(similarity * 100).toFixed(1)} %`),
@@ -113,7 +109,7 @@
     details.hidden = true;
 
     try {
-      const book = await getJSON(`${API.bookInfo}/${encodeURIComponent(bookId)}`);
+      const book = await getJSON(`${API.book}/${encodeURIComponent(bookId)}`);
       if (selectedExplorationBookId !== bookId) {
         return;
       }
@@ -137,7 +133,7 @@
   }
 
   // ---------- Profil : identité, niveau, pastille ----------
-  function renderProfile(p, targetTitle) {
+  function renderProfile(p) {
     currentProfile = p;
     document.querySelector("#profil .user-name").textContent = p.name;
     document.querySelector("#profil .avatar").textContent =
@@ -147,7 +143,7 @@
     document.querySelector(".niveau-badge").textContent = p.level;
     document.querySelector(".niveau .known-words").textContent = `${fmt(p.known_words)} mots connus`;
     document.querySelectorAll(".chip-vocab").forEach(c => {
-      c.textContent = `Niveau ${p.level}  ·  ${fmt(p.known_words)} mots connus  ·  Objectif : ${targetTitle}`;
+      c.textContent = `Niveau ${p.level}  ·  ${fmt(p.known_words)} mots connus`;
     });
     renderCurve(p.history);
   }
@@ -156,6 +152,58 @@
     if (!currentProfile) return;
     document.querySelector("#profile-name").value = currentProfile.name;
     document.querySelector("#profile-edit-status").textContent = "";
+  }
+
+  function prepareCoverageSettings() {
+    if (!currentPreferences) return;
+    const input = document.querySelector("#minimum-coverage");
+    const percentage = Math.round(currentPreferences.min_coverage * 100);
+    input.value = String(percentage);
+    input.disabled = false;
+    document.querySelector("#coverage-settings-form button[type='submit']").disabled = false;
+    document.querySelector("#minimum-coverage-value").value = `${percentage} %`;
+    document.querySelector("#coverage-settings-status").textContent = "";
+  }
+
+  function updateCoverageSettingsValue() {
+    const input = document.querySelector("#minimum-coverage");
+    document.querySelector("#minimum-coverage-value").value = `${input.value} %`;
+  }
+
+  async function saveCoverageSettings(event) {
+    event.preventDefault();
+    const input = document.querySelector("#minimum-coverage");
+    const status = document.querySelector("#coverage-settings-status");
+    const button = document.querySelector("#coverage-settings-form button[type='submit']");
+    button.disabled = true;
+    status.textContent = "";
+
+    try {
+      const response = await fetch(API.preferences, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...currentPreferences,
+          min_coverage: Number(input.value) / 100,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.detail || `Erreur ${response.status}`);
+      }
+
+      currentPreferences = result;
+      prepareCoverageSettings();
+      status.textContent =
+        "Seuil enregistré. Il sera appliqué au prochain chargement du graphe et au prochain calcul de parcours.";
+      status.style.color = "var(--green-dark)";
+    } catch (error) {
+      console.error("Unable to update the minimum coverage setting:", error);
+      status.textContent = `Échec de l’enregistrement : ${error.message}`;
+      status.style.color = "var(--red)";
+    } finally {
+      button.disabled = false;
+    }
   }
 
   async function saveProfileName(event) {
@@ -177,8 +225,7 @@
         throw new Error(result.detail || `Erreur ${response.status}`);
       }
 
-      const target = currentPath && booksById.get(String(currentPath.target_id));
-      renderProfile(result, target?.title ?? "aucun");
+      renderProfile(result);
       location.hash = "#profil";
     } catch (error) {
       console.error("Unable to update the profile name:", error);
@@ -377,6 +424,8 @@
     );
   }
 
+  function populateBookControls(catalog, readBooks) {
+    booksById = new Map(catalog.map(book => [String(book.id), book]));
   function initializeBookControls(readBooks) {
     readBookIds = new Set(readBooks.map(book => normalizeBookId(book.id)));
 
@@ -384,23 +433,6 @@
     document.querySelector("#read-book-search-status").textContent =
       "Saisis un titre ou un auteur pour rechercher.";
     updateReadBookAction();
-  }
-
-  function loadBookCatalog() {
-    if (!bookCatalogPromise) {
-      bookCatalogPromise = getJSON(API.books)
-        .then(catalogData => {
-          booksById = new Map(
-            catalogData.books.map(book => [String(book.id), book])
-          );
-          return booksById;
-        })
-        .catch(error => {
-          bookCatalogPromise = null;
-          throw error;
-        });
-    }
-    return bookCatalogPromise;
   }
 
   function findBooksMatchingQuery(query) {
@@ -528,8 +560,7 @@
       ]);
       readBookIds = new Set(readBooks.map(book => normalizeBookId(book.id)));
       currentPath = savedPath;
-      const target = currentPath && booksById.get(String(currentPath.target_id));
-      renderProfile(profile, target?.title ?? "aucun");
+      renderProfile(profile);
       renderReadBooks(readBooks);
       renderReadHistory(readBooks);
       renderPath(currentPath);
@@ -549,17 +580,21 @@
   // ---------- Lancement ----------
   async function init() {
     try {
-      const [profile, readBooks, , savedPath] = await Promise.all([
+      const [profile, readBooks, catalogData, savedPath, preferences] = await Promise.all([
         getJSON(API.profile),
         getJSON(API.readBooks),
         loadBookCatalog(),
         getJSON(API.currentPath),
+        getJSON(API.preferences),
       ]);
       initializeBookControls(readBooks);
       currentPath = savedPath;
-      const target = currentPath && booksById.get(String(currentPath.target_id));
-      renderProfile(profile, target?.title ?? "aucun");
-      if (location.hash === "#modifier-profil") prepareProfileEditor();
+      currentPreferences = preferences;
+      renderProfile(profile);
+      if (location.hash === "#parametres" || location.hash === "#modifier-profil") {
+        prepareProfileEditor();
+        prepareCoverageSettings();
+      }
       renderReadBooks(readBooks);
       renderReadHistory(readBooks);
       renderPath(currentPath);
@@ -572,26 +607,29 @@
   document.querySelector("#read-book-search").addEventListener("input", async event => {
     selectedReadBookId = "";
     updateReadBookAction();
-    document.querySelector("#read-book-search-status").textContent =
-      "Chargement du catalogue de livres…";
-    try {
-      await loadBookCatalog();
-      renderBookSearchResults(
-        event.target.value,
-        "read-book-results",
-        "read-book-search-status",
-        selectReadBook,
-        true
-      );
-    } catch (error) {
-      document.querySelector("#read-book-search-status").textContent =
-        `Impossible de charger les livres : ${error.message}`;
-    }
+    renderBookSearchResults(
+      event.target.value,
+      "read-book-results",
+      "read-book-search-status",
+      selectReadBook,
+      true
+    );
   });
   document.querySelector("#toggle-read-book").addEventListener("click", toggleReadBook);
   document.querySelector("#profile-form").addEventListener("submit", saveProfileName);
+  document.querySelector("#coverage-settings-form").addEventListener(
+    "submit",
+    saveCoverageSettings
+  );
+  document.querySelector("#minimum-coverage").addEventListener(
+    "input",
+    updateCoverageSettingsValue
+  );
   window.addEventListener("hashchange", () => {
-    if (location.hash === "#modifier-profil") prepareProfileEditor();
+    if (location.hash === "#parametres" || location.hash === "#modifier-profil") {
+      prepareProfileEditor();
+      prepareCoverageSettings();
+    }
   });
   window.addEventListener("message", event => {
     const iframe = document.querySelector("#exploration .exploration-map iframe");

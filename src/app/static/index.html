@@ -18,7 +18,7 @@
 <section class="page" id="profil" aria-label="Profil">
   <h1 class="page-title">Profil</h1>
   <p class="page-subtitle">Votre progression, vos lectures et vos préférences</p>
-  <div class="chip-vocab">Niveau B2  ·  3 200 mots connus  ·  Objectif : Pride and Prejudice</div>
+  <div class="chip-vocab">Niveau B2  ·  3 200 mots connus</div>
 
   <!-- Identité -->
   <div class="card identite">
@@ -29,7 +29,7 @@
         <div class="user-info muted">Membre depuis juin 2026  ·  14 livres lus</div>
       </div>
     </div>
-    <a class="btn-outline" href="#modifier-profil">Modifier le profil</a>
+    <a class="btn-outline" href="#parametres">Paramètres</a>
   </div>
 
   <!-- Évolution du vocabulaire -->
@@ -176,9 +176,9 @@
   </div>
 </section>
 
-<!-- ======================= PAGE MODIFICATION DU PROFIL ======================= -->
-<section class="page" id="modifier-profil" aria-label="Modifier le profil">
-  <h1 class="page-title">Modifier le profil</h1>
+<!-- ======================= PAGE PARAMÈTRES ======================= -->
+<section class="page" id="parametres" aria-label="Paramètres">
+  <h1 class="page-title">Paramètres</h1>
   <a class="btn-outline profile-edit-back" href="#profil">Retour au profil</a>
 
   <div class="card profile-edit-card">
@@ -194,6 +194,32 @@
       <div class="profile-edit-actions">
         <a class="btn-outline" href="#profil">Annuler</a>
         <button class="btn-filled" type="submit">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card coverage-settings-card">
+    <div>
+      <div class="surtitre">Parcours et graphe</div>
+      <h2 class="card-title profile-edit-title">Seuil de compréhension minimale</h2>
+    </div>
+    <p class="coverage-settings-help" id="coverage-settings-help">
+      Ce seuil détermine la compréhension minimale exigée pour les parcours et
+      les flèches affichées dans le graphe. Ne le modifiez que pour tester les
+      fonctionnalités ; pour une utilisation classique, laissez-le à 95 %.
+    </p>
+    <form id="coverage-settings-form" aria-describedby="coverage-settings-help">
+      <label for="minimum-coverage">
+        Seuil actuel :
+        <output id="minimum-coverage-value" for="minimum-coverage">—</output>
+      </label>
+      <input id="minimum-coverage" name="min_coverage" type="range"
+        min="0" max="100" step="1" value="0" disabled>
+      <p class="profile-edit-status" id="coverage-settings-status"
+        role="status" aria-live="polite"></p>
+      <div class="profile-edit-actions">
+        <a class="btn-outline" href="#profil">Annuler</a>
+        <button class="btn-filled" type="submit" disabled>Enregistrer</button>
       </div>
     </form>
   </div>
@@ -256,7 +282,8 @@
   // Navigation entre les pages avec le hash de l'URL
   const pages = document.querySelectorAll('.page');
   function show(){
-    const id = (location.hash || '#profil').slice(1);
+    const requestedId = (location.hash || '#profil').slice(1);
+    const id = requestedId === 'modifier-profil' ? 'parametres' : requestedId;
     pages.forEach(p => p.classList.toggle('active', p.id === id));
     if (![...pages].some(p => p.id === id)) pages[0].classList.add('active');
     fit();

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Graphe directionnel — couverture du vocabulaire</title>
     <link rel="stylesheet" href="/css/coverage-graph.css" />
+    <link rel="stylesheet" href="/css/book-modal.css" />
     <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
   </head>
   <body>
@@ -36,6 +37,16 @@
       <button id="reset-view" class="secondary-button" type="button">
         Vue d’ensemble
       </button>
+      <button
+        id="layout-toggle"
+        class="secondary-button"
+        type="button"
+        aria-pressed="true"
+        title="Désactivez pour revenir à la disposition précédente."
+        disabled
+      >
+        Disposition par similarité
+      </button>
       <p id="graph-status" class="graph-status" role="status" aria-live="polite">
         Chargement du graphe…
       </p>
@@ -43,15 +54,12 @@
 
     <main class="graph-layout">
       <section class="visual-panel" aria-label="Visualisation du graphe directionnel">
-        <div class="graph-legend">
-          <span>Couverture faible</span>
-          <span class="coverage-scale" aria-hidden="true"></span>
-          <span>forte</span>
-          <span class="zoom-hint">Molette pour zoomer · glisser le fond pour se déplacer</span>
+        <div class="graph-hint">
+          Molette pour zoomer · glisser le fond pour se déplacer
         </div>
         <svg
           id="coverage-graph"
-          viewBox="0 0 1600 1000"
+          viewBox="0 0 1600 1280"
           role="img"
           aria-label="Graphe orienté de couverture de vocabulaire entre livres"
         >
@@ -67,7 +75,28 @@
               orient="auto"
               markerUnits="userSpaceOnUse"
             >
-              <path d="M0,-5L10,0L0,5Z" fill="#435b78"></path>
+              <path
+                d="M0,-5L10,0L0,5Z"
+                fill="context-stroke"
+                filter="brightness(0.85)"
+              ></path>
+            </marker>
+            <marker
+              id="coverage-arrow-dimmed"
+              viewBox="0 -5 10 10"
+              refX="8"
+              refY="0"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto"
+              markerUnits="userSpaceOnUse"
+            >
+              <path
+                d="M0,-5L10,0L0,5Z"
+                fill="context-stroke"
+                filter="brightness(0.85)"
+                fill-opacity="0.035"
+              ></path>
             </marker>
           </defs>
         </svg>
@@ -92,7 +121,8 @@
           <section class="profile-path-section" aria-label="Parcours depuis le profil">
             <h3>Parcours depuis mon vocabulaire</h3>
             <p class="path-help">
-              Le livre sélectionné sert de cible. Seuil minimal : 90 % ;
+              Le livre sélectionné sert de cible. Seuil minimal :
+              <span id="minimum-coverage-label">chargement…</span> ;
               les livres déjà lus sont exclus.
             </p>
             <button id="profile-path-button" class="path-button" type="button">
@@ -100,15 +130,27 @@
             </button>
             <p id="profile-path-status" class="path-status" role="status" aria-live="polite" hidden></p>
             <ol id="profile-path-list" class="path-list" hidden></ol>
+            <div id="profile-path-view" class="profile-path-view" hidden>
+              <button id="profile-path-back" class="secondary-button" type="button">
+                Retour
+              </button>
+              <ol id="profile-path-steps" class="profile-path-steps" aria-label="Étapes du parcours"></ol>
+              <button id="select-profile-path" class="path-button" type="button">
+                Sélectionner ce parcours
+              </button>
+            </div>
           </section>
-          <h3>Couverture sortante</h3>
-          <ol id="outgoing-list" class="neighbor-list"></ol>
-          <h3>Couverture entrante</h3>
-          <ol id="incoming-list" class="neighbor-list"></ol>
+          <div id="neighbor-details">
+            <h3>Couverture sortante</h3>
+            <ol id="outgoing-list" class="neighbor-list"></ol>
+            <h3>Couverture entrante</h3>
+            <ol id="incoming-list" class="neighbor-list"></ol>
+          </div>
         </div>
       </aside>
     </main>
 
+    <script src="/js/book-modal.js"></script>
     <script src="/js/coverage-graph.js"></script>
   </body>
 </html>

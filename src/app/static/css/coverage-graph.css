@@ -222,45 +222,41 @@ h1 {
   touch-action: none;
 }
 
-.graph-legend {
+.graph-hint {
   position: absolute;
   z-index: 1;
   top: 12px;
   left: 14px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
   color: #66738a;
   font-size: 10px;
   pointer-events: none;
 }
 
-.coverage-scale {
-  display: inline-block;
-  width: 90px;
-  height: 8px;
-  border-radius: 5px;
-  background: linear-gradient(90deg, #440154, #21918c, #fde725);
-}
-
-.zoom-hint {
-  margin-left: 12px;
-}
-
 .link {
   fill: none;
   stroke-linecap: round;
-  stroke-opacity: 0.32;
+  opacity: 0.32;
+  stroke-opacity: 1;
   marker-end: url(#coverage-arrow);
 }
 
 .link.dimmed {
-  stroke-opacity: 0.035;
+  opacity: 0.035;
+  marker-end: url(#coverage-arrow-dimmed);
 }
 
 .link.active {
-  stroke-opacity: 0.95;
+  opacity: 0.95;
   stroke-width: 2.2px;
+}
+
+.link.incoming-active,
+.link.selected-incoming {
+  stroke: #15803d;
+}
+
+.link.outgoing-active {
+  stroke: #0891b2;
 }
 
 .route-edge {
@@ -467,6 +463,87 @@ h1 {
 
 .path-list[hidden] {
   display: none;
+}
+
+.profile-path-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.profile-path-view[hidden] {
+  display: none;
+}
+
+.profile-path-view > .secondary-button {
+  align-self: flex-start;
+  height: 32px;
+}
+
+.profile-path-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 300px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.path-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid #dce2ec;
+  border-radius: 7px;
+  background: #fff;
+  color: #25334b;
+  text-align: left;
+  cursor: pointer;
+}
+
+.path-step:hover,
+.path-step:focus-visible {
+  border-color: #8ca7d1;
+  background: #f4f7fc;
+}
+
+.path-step-index {
+  display: grid;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff1e8;
+  color: #9a3412;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.path-step-copy {
+  min-width: 0;
+}
+
+.path-step-copy strong,
+.path-step-copy span {
+  display: block;
+}
+
+.path-step-copy strong {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+
+.path-step-copy span {
+  margin-top: 3px;
+  color: #69768a;
+  font-size: 10px;
+  line-height: 1.4;
 }
 
 .path-option {
