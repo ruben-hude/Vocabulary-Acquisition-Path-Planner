@@ -1,150 +1,131 @@
-# Fonctionnement de l'interface web
+# How the Web Interface Works
 
-L'application permet de suivre le vocabulaire connu, de gérer son historique de
-lecture, d'explorer des livres et de chercher un parcours de lecture vers un
-livre cible.
+The app lets you track the vocabulary you know, manage your reading history,
+explore books, and find a reading path to a
+specific book.
 
-## Démarrer l'application
+## Browsing
 
-Depuis la racine du dépôt, lancer FastAPI. Sous Windows (PowerShell) :
+The profile page includes several views accessible via links in
+the interface. The Profile, Settings, Explore, and My Read Books sections
+are views of the same page, selected by the URL fragment:
 
-```powershell
-$env:PYTHONPATH = "$PWD\src"
-.\.venv\Scripts\python.exe -m fastapi dev src/app/main.py
-```
-
-Sous macOS ou Linux :
-
-```bash
-export PYTHONPATH=src
-.venv/bin/python -m fastapi dev src/app/main.py
-```
-
-Ouvrir ensuite <http://127.0.0.1:8000/>. La racine redirige vers la page de
-profil. Le serveur doit rester lancé pour que les pages puissent communiquer
-avec l'API.
-
-## Navigation
-
-La page de profil regroupe plusieurs vues accessibles par les liens de
-l'interface. Les sections Profil, Paramètres, Exploration et Mes livres lus
-sont des vues de la même page, sélectionnées par le fragment de l'URL :
-
-| Vue | URL |
+| View | URL |
 | --- | --- |
-| Profil | `/index.html#profil` |
-| Paramètres | `/index.html#parametres` |
-| Exploration | `/index.html#exploration` |
-| Mes livres lus | `/index.html#lectures` |
-| Graphe directionnel | `/coverage-graph.html` |
+| Profile | `/index.html#profil` |
+| Settings | `/index.html#paramètres` |
+| Explore | `/index.html#exploration` |
+| Books I've Read | `/index.html#lectures` |
+| Directed Graph | `/coverage-graph.html` |
 
-Les titres de livres ouvrent une fenêtre de détails contenant, selon les
-informations disponibles, la couverture, l'auteur, la date de publication, le
-nombre de mots et un résumé. Un lien vers Project Gutenberg est proposé quand
-un identifiant correspondant est disponible.
+Book titles open a details window containing, depending on the
+available information, the cover, author, publication date,
+word count, and a summary. A link to Project Gutenberg is provided when
+a corresponding identifier is available.
 
-## Profil
+Translated with DeepL.com (free version)
 
-Le tableau de bord présente le nom du profil, le niveau estimé, le nombre de
-mots connus et son évolution dans le temps. Il montre également les trois
-derniers livres lus et l'état du parcours actuellement sélectionné.
+## Profile
 
-Depuis cette vue, l'utilisateur peut ouvrir les paramètres, consulter son
-historique, explorer les livres accessibles ou accéder au graphe directionnel.
+The dashboard displays the profile name, the estimated level, the number of
+words known, and how that number has changed over time. It also shows the three
+most recently read books and the status of the currently selected reading path.
 
-![Tableau de bord du profil](images/profil.png)
+From this view, the user can open the settings, view their
+history, explore available books, or access the directional graph.
 
-*Capture locale du tableau de bord. Les valeurs visibles sont des données de
-présentation et peuvent différer des données du profil.*
+![Profile Dashboard](images/profil.png)
 
-## Paramètres
+*Local screenshot of the dashboard. The values shown are for
+display purposes only and may differ from the actual profile data.*
 
-Cette vue permet de modifier le nom affiché sur le profil et le seuil minimal
-de couverture utilisé pour les parcours et les transitions du graphe. Le seuil
-est réglable de 0 à 100 % ; l'interface conseille de conserver 95 % pour un
-usage courant.
+## Settings
 
-Les modifications sont envoyées à l'API et enregistrées dans les préférences
-du profil. Après enregistrement du seuil, il est pris en compte lors du
-prochain chargement du graphe ou du calcul d'un parcours.
+This view allows you to change the name displayed on the profile and the minimum
+coverage threshold used for paths and transitions in the graph. The threshold
+is adjustable from 0 to 100%; the interface recommends keeping it at 95% for
+general use.
 
-![Paramètres du profil](images/parametres.png)
+Changes are sent to the API and saved in the profile’s
+preferences. Once the threshold is saved, it is applied the
+next time the graph is loaded or a path is calculated.
 
-*La capture montre l'état initial des contrôles avant le chargement des
-préférences : le curseur est désactivé tant que ces données ne sont pas
-disponibles.*
+![Profile Settings](images/parametres.png)
 
-## Mes livres lus
+*The screenshot shows the initial state of the controls before the
+preferences are loaded: the slider is disabled until this data is
+available.*
 
-L'historique liste les livres marqués comme lus, du plus récent au plus ancien.
-La zone de recherche accepte un titre ou un nom d'auteur. Après sélection d'un
-résultat, le bouton permet de marquer le livre comme lu ou d'annuler ce
-marquage.
+## Books Read
 
-L'historique intervient aussi dans le calcul des parcours : les livres déjà lus
-sont exclus des étapes à proposer. Les changements sont enregistrés dans
+The history lists books marked as read, from most recent to oldest.
+The search field accepts a title or an author's name. After selecting a
+result, the button allows you to mark the book as read or to unmark it.
+
+The history is also used to calculate reading paths: books that have already been read
+are excluded from the suggested steps. Changes are saved in
 `data/processed/reading_history.json`.
 
-![Historique de lecture](images/lectures.png)
+![Reading History](images/lectures.png)
 
-*La capture montre la page avant le chargement des données de l'historique ;
-la recherche est alors désactivée.*
+*The screenshot shows the page before the history data is loaded;
+search is disabled at that point.*
 
-## Exploration des livres accessibles
+## Exploring Accessible Books
 
-La vue Exploration contient une carte interactive de livres sélectionnés selon
-leur similarité avec le vocabulaire connu. Le nœud central représente
-l'utilisateur ; les anneaux indiquent des niveaux de similarité et les
-transitions sont colorées selon leur score. Le bouton **Recalculer 20 livres
-proches** renouvelle la sélection.
+The Exploration view contains an interactive map of books selected based on
+their similarity to known vocabulary. The central node represents
+the user; the rings indicate levels of similarity, and the
+transitions are colored according to their scores. The **Recalculate 20 Similar Books**
+button refreshes the selection.
 
-Sélectionner un livre sur la carte affiche ses informations dans le panneau de
-droite. La fiche permet ensuite de le définir comme livre cible. Cette carte
-est intégrée dans la page de profil depuis `exploration.html`.
+Selecting a book on the map displays its information in the panel on the
+right. You can then use the details to set it as the target book. This map
+is embedded in the profile page from `exploration.html`.
 
-![Exploration des livres accessibles](images/exploration.png)
+![Exploring Accessible Books](images/exploration.png)
 
-## Graphe directionnel et parcours
+## Directed Graph and Paths
 
-La page **Graphe directionnel** représente les relations de couverture entre
-les livres. Une relation est orientée : la couverture d'un livre source vers
-un livre cible n'implique pas nécessairement la même couverture dans le sens
-inverse.
+The **Directed Graph** page displays the cover relationships between
+books. A relationship is directed: a cover from a source book to
+a target book does not necessarily imply the same cover in the
+opposite direction.
 
-L'utilisateur peut :
+The user can:
 
-1. rechercher un livre par titre ou identifiant, ou sélectionner un nœud ;
-2. consulter ses couvertures entrantes et sortantes ;
-3. chercher jusqu'à cinq parcours depuis son vocabulaire vers le livre cible ;
-4. examiner les étapes et sélectionner un parcours pour l'afficher sur le
-   profil.
+1. search for a book by title or ID, or select a node;
+2. view its incoming and outgoing covers;
+3. search for up to five paths from its vocabulary to the target book;
+4. examine the steps and select a path to display it on the
+   profile.
 
-La molette permet de zoomer et le glissement du fond de déplacer la vue. Le
-bouton **Vue d'ensemble** réinitialise la vue ; le contrôle de disposition
-permet de changer l'organisation du graphe.
+Use the scroll wheel to zoom and drag the background to pan the view. The
+**Overview** button resets the view; the layout control
+allows you to change the graph’s organization.
 
-Le graphe est pré-calculé dans `data/processed/coverage_graph.json`. Si cette
-page indique que le graphe est indisponible ou périmé, il faut générer les
-similarités sources si nécessaire, puis reconstruire l'artefact :
+The graph is pre-calculated in `data/processed/coverage_graph.json`. If this
+page indicates that the graph is unavailable or out of date, you must generate the
+source similarities if necessary, then rebuild the artifact:
 
 ```powershell
-$env:PYTHONPATH = "$PWD\src"
+$env:PYTHONPATH = “$PWD\src”
 .\.venv\Scripts\python.exe scripts\build_coverage_graph.py
 ```
 
-Voir [SCRIPTS.md](SCRIPTS.md) pour les prérequis et l'ordre de génération des
-données.
+See [SCRIPTS.md](SCRIPTS.md) for prerequisites and the order in which to generate the
+data.
 
-![Graphe directionnel](images/graphe-directionnel.png)
+![Directed graph](images/graphe-directionnel.png)
 
-*La capture montre l'interface du graphe. L'artefact local n'étant pas généré
-au moment de la capture, la page affiche son message d'indisponibilité.*
+*The screenshot shows the graph interface. Since the local artifact had not been generated
+at the time the screenshot was taken, the page displays a message indicating it is unavailable.*
 
-## Données et disponibilité
+## Data and Availability
 
-Les pages utilisent l'API FastAPI pour charger et mettre à jour le profil,
-l'historique, les préférences et le parcours sélectionné. Si l'API n'est pas
-accessible, certaines commandes restent désactivées ou les listes restent
-vides. La carte Exploration et le Graphe directionnel sont deux visualisations
-distinctes ; le second nécessite son propre artefact pré-calculé.
+The pages use the FastAPI API to load and update the profile,
+history, preferences, and selected route. If the API is not
+accessible, certain commands will remain disabled or the lists will remain
+empty. The Exploration Map and the Directional Graph are two separate visualizations;
+the latter requires its own pre-computed artifact.
 
