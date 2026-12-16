@@ -214,6 +214,7 @@ shortest-path solution.
 - Lead user experiments by letting people use the system for several hours, days or weeks and conclude about the usefulness of the system.
 - Add the possibility to the user to prohibit a book suggested by one of the paths computed by the algorithm.
 - Add more customization by the user. For instance the user could choose their favorite literary formats like novella, novel, poems collection, biography... They could choose particular styles like love stories, epic adventures or dramas.. It could also be possible to select their most-liked author and so on.
+- Implement the forgetting curve in the user vocabulary: the less a word is repeatedly read the less the word remain in the user memory. Thus a word can be add to the known vocabulary and then deleted if the user do not update their reading list regularly.
 
 
 ## Interface Functioning
