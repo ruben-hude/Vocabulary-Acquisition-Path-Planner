@@ -1,37 +1,27 @@
 import json
 import random
 from functools import lru_cache
+from math import sqrt
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Mapping
 
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import RedirectResponse
 
 from vocabulary_acquisition_path_planner.models.learner_vocabulary import (
     LearnerVocabulary,
 )
 from vocabulary_acquisition_path_planner.models.media import Media
-from vocabulary_acquisition_path_planner.search.graph import Graph
-from vocabulary_acquisition_path_planner.search.document_graph import (
-    DocumentGraph,
-)
-from vocabulary_acquisition_path_planner.search.path_finder import PathFinder
-from app.services.precomputed_document_graph import load_document_graph
+from app.services.data_provider import data_service
 from app.services.precomputed_coverage_graph import load_coverage_graph
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 BOOKS_PATH = PROJECT_ROOT / "data" / "raw" / "gutenberg_books" # Path to the folder containing the books
 BOOKS_METADATA_PATH = PROJECT_ROOT / "data" / "books_metadata.json"
-SIMILARITIES_PATH = PROJECT_ROOT / "data" / "raw" / "similarity_books.json"
 READING_HISTORY_PATH = PROJECT_ROOT / "data" / "processed" / "reading_history.json"
 
 router = APIRouter(prefix="/api", tags=["path"])
 EXPLORATION_BOOK_LIMIT = 20
-
-
-@router.get("/")
-def get_index():
-    return RedirectResponse(url="/render.html")
+LAYOUT_NEIGHBOR_LIMIT = 5
 
 
 @router.get("/books")
@@ -107,21 +97,6 @@ def load_books_metadata() -> dict[str, dict[str, object]]:
         raise HTTPException(
             status_code=503,
             detail="Book metadata is unavailable.",
-        ) from error
-
-
-@lru_cache(maxsize=1)
-def load_similarities() -> dict[str, dict[str, float]]:
-    """Load the precomputed book similarity matrix once per server process."""
-    try:
-        return json.loads(SIMILARITIES_PATH.read_text(encoding="utf-8"))
-    except FileNotFoundError as error:
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "Precomputed similarities are unavailable. "
-                "Run scripts/booksimilaritytoJSON.py first."
-            ),
         ) from error
 
 
@@ -205,165 +180,95 @@ def get_book_info(id: int):
         "cover_url": book_cover_url(book_metadata),
     }
 
-@router.get("/api/similarities")
-def get_similarities():
-    """Return the precomputed pairwise similarities for available books."""
-    similarities = load_similarities()
-    book_ids = sorted(
-        int(book_path.stem.removeprefix("book_"))
-        for book_path in BOOKS_PATH.glob("book_*.txt")
-    )
-
+@router.get("/coverage-graph")
+def get_coverage_graph():
+    """Return displayed transitions and invisible similarity layout links."""
+    graph = load_coverage_graph()
+    min_coverage = data_service.get_preferences().min_coverage
+    neighbor_limit = 5
+    incoming_by_target = {target_id: [] for target_id in graph.scores}
     links = []
-    for index, id1 in enumerate(book_ids):
-        for id2 in book_ids[index + 1 :]:
-            try:
-                similar_percent = similarities[str(id1)][str(id2)]
-            except KeyError as error:
-                raise HTTPException(
-                    status_code=503,
-                    detail=(
-                        "Precomputed similarities are missing for "
-                        f"books {id1} and {id2}."
-                    ),
-                ) from error
-            links.append({
-                "source": id1,
-                "target": id2,
-                "similar_percent": similar_percent,
-                "similar_percent": similar_percent,
-            })
-
-    return {"links": links}
-
-
-@router.get("/document-graph")
-def get_document_graph():
-    """Return the precomputed symmetric top-k document graph."""
-    graph = load_document_graph()
-    return {
-        "neighbor_limit": graph.neighbor_limit,
-        "links": [
+    for source_id in sorted(graph.scores):
+        eligible_neighbors = [
+            (target_id, coverage)
+            for target_id, coverage in graph.scores[source_id].items()
+            if coverage >= min_coverage
+        ]
+        for target_id, coverage in eligible_neighbors:
+            incoming_by_target[target_id].append((source_id, coverage))
+        links.extend(
             {
                 "source": source_id,
                 "target": target_id,
-                "similarity": similarity,
+                "coverage": coverage,
             }
-            for source_id, target_id, similarity in graph.edges()
-        ],
-    }
+            for target_id, coverage in sorted(
+                eligible_neighbors,
+                key=lambda edge: (-edge[1], edge[0]),
+            )[:neighbor_limit]
+        )
 
-
-@router.get("/coverage-graph")
-def get_coverage_graph():
-    """Return each book's five strongest outgoing coverage transitions."""
-    graph = load_coverage_graph()
-    neighbor_limit = 5
-    links = [
+    incoming_links = [
         {
             "source": source_id,
             "target": target_id,
             "coverage": coverage,
         }
-        for source_id in sorted(graph.scores)
-        for target_id, coverage in sorted(
-            graph.scores[source_id].items(),
+        for target_id in sorted(incoming_by_target)
+        for source_id, coverage in sorted(
+            incoming_by_target[target_id],
             key=lambda edge: (-edge[1], edge[0]),
         )[:neighbor_limit]
     ]
-    return {"neighbor_limit": neighbor_limit, "links": links}
-
-
-@router.get("/document-path/{target_id}")
-def get_document_path(target_id: str):
-    """Return a shortest document path from the learner's known vocabulary."""
-    target_path = BOOKS_PATH / f"book_{target_id}.txt"
-    if not target_path.is_file():
-        raise HTTPException(status_code=404, detail="Target book not found")
-
-    reading_history = {}
-    if READING_HISTORY_PATH.is_file():
-        reading_history = json.loads(
-            READING_HISTORY_PATH.read_text(encoding="utf-8")
-        ).get("books", {})
-
-    read_book_ids = {
-        book_path.stem.removeprefix("book_")
-        for book_path in BOOKS_PATH.glob("book_*.txt")
-        if reading_history.get(book_path.name, {}).get("is_read") is True
+    return {
+        "neighbor_limit": neighbor_limit,
+        "min_coverage": min_coverage,
+        "links": links,
+        "incoming_links": incoming_links,
+        "layout_links": _similarity_layout_links(
+            graph.scores,
+            LAYOUT_NEIGHBOR_LIMIT,
+        ),
     }
-    if target_id in read_book_ids:
-        return []
-
-    graph: DocumentGraph = load_document_graph()
-    if target_id not in graph.documents:
-        raise HTTPException(
-            status_code=503,
-            detail="The target book is missing from the precomputed document graph.",
-        )
-
-    vocabulary = LearnerVocabulary()
-    book_paths = {
-        book_path.stem.removeprefix("book_"): book_path
-        for book_path in BOOKS_PATH.glob("book_*.txt")
-    }
-    for book_id in sorted(read_book_ids):
-        vocabulary.account_for_media(Media.from_text_file(book_paths[book_id]))
-
-    start_document_ids = graph.profile_neighbors(
-        vocabulary.known_words,
-        excluded_document_ids=read_book_ids,
-    )
-    path = graph.shortest_path(
-        start_document_ids,
-        target_id,
-        excluded_document_ids=read_book_ids,
-    )
-    if path is None:
-        return []
-
-    return _serialize_document_path(path, book_paths)
 
 
-@router.get("/document-path/{source_id}/{target_id}")
-def get_document_path_between_documents(source_id: str, target_id: str):
-    """Return a shortest document path from a source book to a target book."""
-    book_paths = {
-        book_path.stem.removeprefix("book_"): book_path
-        for book_path in BOOKS_PATH.glob("book_*.txt")
-    }
-    if source_id not in book_paths or target_id not in book_paths:
-        raise HTTPException(
-            status_code=404,
-            detail="Source or target book not found",
-        )
+def _similarity_layout_links(
+    scores: Mapping[str, Mapping[str, float]],
+    neighbor_limit: int,
+) -> list[dict[str, str | float]]:
+    """Return undirected top neighbors weighted by reciprocal coverage."""
+    book_ids = sorted(scores)
+    best_neighbors = {}
+    for source_id in book_ids:
+        neighbors = []
+        for target_id in book_ids:
+            if target_id == source_id:
+                continue
+            similarity = sqrt(
+                scores[source_id].get(target_id, 0.0)
+                * scores[target_id].get(source_id, 0.0)
+            )
+            if similarity > 0:
+                neighbors.append((target_id, similarity))
+        best_neighbors[source_id] = sorted(
+            neighbors,
+            key=lambda edge: (-edge[1], edge[0]),
+        )[:neighbor_limit]
 
-    graph: DocumentGraph = load_document_graph()
-    if source_id not in graph.documents or target_id not in graph.documents:
-        raise HTTPException(
-            status_code=503,
-            detail="The source or target book is missing from the precomputed document graph.",
-        )
+    selected_pairs = {}
+    for source_id, neighbors in best_neighbors.items():
+        for target_id, similarity in neighbors:
+            pair = tuple(sorted((source_id, target_id)))
+            selected_pairs[pair] = similarity
 
-    path = graph.shortest_path([source_id], target_id)
-    if path is None:
-        return []
-    return _serialize_document_path(path[1:], book_paths)
-
-
-def _serialize_document_path(
-    document_ids: tuple[str, ...],
-    book_paths: dict[str, Path],
-) -> list[dict[str, int | str]]:
-    result = []
-    for book_id in document_ids:
-        media = Media.from_text_file(book_paths[book_id])
-        result.append({
-            "id": book_id,
-            "name": f"book_{book_id}",
-            "cost": sum(media.word_group_occurrences.values()),
-        })
-    return result
+    return [
+        {
+            "source": source_id,
+            "target": target_id,
+            "similarity": similarity,
+        }
+        for (source_id, target_id), similarity in sorted(selected_pairs.items())
+    ]
 
 
 @lru_cache(maxsize=512)
@@ -433,41 +338,16 @@ def get_user_similarities(
     }
 
 
-@router.get("/similarity/{id1}/{id2}")
-def get_similarity(
-    id1: int,
-    id2: int,
-):
-    """
-    Return the vocabulary similarity between two books by their IDs.
-    If either book does not exist, return an error message.
-    """
-    book1_path = BOOKS_PATH / f"book_{id1}.txt"
-    book2_path = BOOKS_PATH / f"book_{id2}.txt"
-    
-    if not book1_path.exists() or not book2_path.exists():
-        raise HTTPException(status_code=404, detail="One or both books not found")
-
-    try:
-        similar_percent = load_similarities()[str(id1)][str(id2)]
-    except KeyError as error:
-        raise HTTPException(
-            status_code=404,
-            detail="Similarity not found for one or both book IDs",
-        ) from error
-
-    return {
-        "source": str(book1_path.relative_to(PROJECT_ROOT)),
-        "target": str(book2_path.relative_to(PROJECT_ROOT)),
-        "similar_percent": similar_percent,
-    }
-
 @router.get("/coverage-path/{source_id}/{target_id}")
 def get_coverage_paths(
     source_id: str,
     target_id: str,
     k: int = Query(default=5, ge=1, le=10),
-    min_coverage: float = Query(default=0.9, ge=0.0, le=1.0),
+    min_coverage: float | None = Query(
+        default=None,
+        ge=0.0,
+        le=1.0,
+    ),
 ):
     """Return up to k shortest paths meeting the requested coverage floor."""
     book_paths = {
@@ -481,6 +361,11 @@ def get_coverage_paths(
         )
 
     word_counts = _coverage_path_word_counts(book_paths)
+    min_coverage = (
+        data_service.get_preferences().min_coverage
+        if min_coverage is None
+        else min_coverage
+    )
     graph = load_coverage_graph()
     try:
         paths = graph.shortest_paths(
@@ -511,7 +396,6 @@ def get_coverage_paths(
             for path in paths
         ],
     }
-
 
 def _read_book_ids(book_paths: dict[str, Path]) -> set[str]:
     if not READING_HISTORY_PATH.is_file():
@@ -589,9 +473,18 @@ def _profile_start_scores(
 def get_profile_coverage_paths(
     target_id: str,
     k: int = Query(default=5, ge=1, le=10),
-    min_coverage: float = Query(default=0.9, ge=0.0, le=1.0),
+    min_coverage: float | None = Query(
+        default=None,
+        ge=0.0,
+        le=1.0,
+    ),
 ):
     """Return directional coverage paths from the learner profile to a target."""
+    min_coverage = (
+        data_service.get_preferences().min_coverage
+        if min_coverage is None
+        else min_coverage
+    )
     book_paths = {
         book_path.stem.removeprefix("book_"): book_path
         for book_path in BOOKS_PATH.glob("book_*.txt")
@@ -651,97 +544,3 @@ def get_profile_coverage_paths(
             for path in paths
         ],
     }
-
-
-@router.get("/path/{target_id}")
-def get_path(
-    target_id: str,
-    comprehension_threshold: float = Query(
-        default=0.75,
-        ge=0.0,
-        le=1.0,
-    ),
-    k: int = Query(default=10, ge=1),
-):
-    """
-    Return the ordered list of books to read to reach the target book.
-    """
-    target_path = BOOKS_PATH / f"book_{target_id}.txt"
-    if not target_path.is_file():
-        raise HTTPException(status_code=404, detail="Target book not found")
-
-    initial_vocabulary = LearnerVocabulary()
-    reading_history = {}
-    if READING_HISTORY_PATH.is_file():
-        reading_history = json.loads(
-            READING_HISTORY_PATH.read_text(encoding="utf-8")
-        ).get("books", {})
-
-    if reading_history.get(f"book_{target_id}.txt", {}).get("is_read") is True:
-        return []
-
-    media_by_id = {}
-    read_media_ids = set()
-    for book_path in BOOKS_PATH.glob("book_*.txt"):
-        book_id = book_path.stem.removeprefix("book_")
-        media_by_id[book_id] = Media.from_text_file(book_path)
-
-        history = reading_history.get(book_path.name, {})
-        if history.get("is_read") is True:
-            initial_vocabulary.account_for_media(media_by_id[book_id])
-            read_media_ids.add(book_id)
-
-    target_media = media_by_id[target_id]
-    graph_media_by_id = {
-        book_id: media
-        for book_id, media in media_by_id.items()
-        if book_id not in read_media_ids
-    }
-    similarities = load_similarities()
-    precomputed_transition_scores = {}
-    for source_id, source_media in graph_media_by_id.items():
-        try:
-            similarity_row = similarities[source_id]
-            precomputed_transition_scores[id(source_media)] = {
-                id(target_media): similarity_row[target_id]
-                for target_id, target_media in graph_media_by_id.items()
-                if target_media is not source_media
-            }
-        except KeyError as error:
-            raise HTTPException(
-                status_code=503,
-                detail=(
-                    "Precomputed similarities are missing for "
-                    f"book {source_id}."
-                ),
-            ) from error
-
-    graph = Graph(
-        tuple(graph_media_by_id.values()),
-        initial_vocabulary=initial_vocabulary,
-        comprehension_threshold=comprehension_threshold,
-        precomputed_transition_scores=precomputed_transition_scores,
-    )
-
-    try:
-        result = PathFinder(graph).find_path(target_media, k=k)
-    except LookupError:
-        return []
-    except TimeoutError as exc:
-        raise HTTPException(
-            status_code=504,
-            detail="Path search exceeded its time limit",
-        ) from exc
-
-    id_by_media = {
-        id(media): book_id
-        for book_id, media in media_by_id.items()
-    }
-    return [
-        {
-            "id": id_by_media[id(media)],
-            "name": f"book_{id_by_media[id(media)]}",
-            "cost": sum(media.word_group_occurrences.values()),
-        }
-        for media in result.media
-    ]

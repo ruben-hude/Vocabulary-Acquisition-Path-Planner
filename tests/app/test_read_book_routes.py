@@ -1,20 +1,12 @@
 import json
 from pathlib import Path
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.routes import pathhandler, profilehandler
 from app.services import real_data
 from vocabulary_acquisition_path_planner.models.media import Media
-
-
-@pytest.fixture(autouse=True)
-def clear_similarity_cache():
-    pathhandler.load_similarities.cache_clear()
-    yield
-    pathhandler.load_similarities.cache_clear()
 
 
 def _client_with_books(tmp_path, monkeypatch):
@@ -31,13 +23,6 @@ def _client_with_books(tmp_path, monkeypatch):
         }),
         encoding="utf-8",
     )
-    similarities_path = project_root / "data" / "raw" / "similarity_books.json"
-    similarities_path.parent.mkdir(parents=True, exist_ok=True)
-    similarities_path.write_text(
-        json.dumps({"11": {"98": 1.0}, "98": {"11": 1.0}}),
-        encoding="utf-8",
-    )
-
     for book_id in ("11", "98"):
         (books_path / f"book_{book_id}.txt").write_text(
             "play " * (10 if book_id == "11" else 1),
@@ -52,7 +37,6 @@ def _client_with_books(tmp_path, monkeypatch):
     monkeypatch.setattr(pathhandler, "BOOKS_PATH", books_path)
     monkeypatch.setattr(pathhandler, "READING_HISTORY_PATH", history_path)
     monkeypatch.setattr(pathhandler, "BOOKS_METADATA_PATH", metadata_path)
-    monkeypatch.setattr(pathhandler, "SIMILARITIES_PATH", similarities_path)
 
     media_by_name = {
         "book_11.txt": Media({"play": 10}),
@@ -70,9 +54,7 @@ def _client_with_books(tmp_path, monkeypatch):
     return TestClient(app)
 
 
-def test_read_state_changes_initial_vocabulary_for_path_calculation(
-    tmp_path, monkeypatch
-):
+def test_read_state_changes_are_persisted(tmp_path, monkeypatch):
     with _client_with_books(tmp_path, monkeypatch) as client:
         catalog = client.get("/api/books").json()["books"]
         assert next(book for book in catalog if book["id"] == "98") == {
@@ -83,12 +65,6 @@ def test_read_state_changes_initial_vocabulary_for_path_calculation(
             "path": "data/raw/gutenberg_books/book_98.txt",
         }
 
-        before_read = client.get(
-            "/api/path/98?comprehension_threshold=0.8"
-        )
-        assert before_read.status_code == 200
-        assert before_read.json() == []
-
         marked = client.put("/api/read-books/11")
         assert marked.status_code == 200
         assert marked.json() == {"id": "11", "is_read": True}
@@ -96,49 +72,9 @@ def test_read_state_changes_initial_vocabulary_for_path_calculation(
             "book_11.txt"
         ]
 
-        after_read = client.get(
-            "/api/path/98?comprehension_threshold=0.8"
-        )
-        assert after_read.status_code == 200
-        assert [step["id"] for step in after_read.json()] == ["98"]
-
         unmarked = client.delete("/api/read-books/11")
         assert unmarked.status_code == 200
         assert unmarked.json() == {"id": "11", "is_read": False}
-        assert client.get(
-            "/api/path/98?comprehension_threshold=0.8"
-        ).json() == []
-
-
-def test_path_calculation_uses_ui_default_threshold(tmp_path, monkeypatch):
-    observed_threshold = {}
-
-    class CaptureGraph:
-        def __init__(
-            self,
-            media,
-            *,
-            initial_vocabulary,
-            comprehension_threshold,
-            precomputed_transition_scores,
-        ):
-            observed_threshold["value"] = comprehension_threshold
-
-    class EmptyPathFinder:
-        def __init__(self, graph):
-            pass
-
-        def find_path(self, target_media, *, k):
-            raise LookupError
-
-    monkeypatch.setattr(pathhandler, "Graph", CaptureGraph)
-    monkeypatch.setattr(pathhandler, "PathFinder", EmptyPathFinder)
-
-    with _client_with_books(tmp_path, monkeypatch) as client:
-        response = client.get("/api/path/98")
-
-    assert response.status_code == 200
-    assert observed_threshold["value"] == 0.75
 
 
 def test_read_books_resolves_legacy_filename_ids(tmp_path, monkeypatch):
@@ -162,25 +98,6 @@ def test_read_books_resolves_legacy_filename_ids(tmp_path, monkeypatch):
 
     assert response.status_code == 200
     assert [book["id"] for book in response.json()] == ["book_11.txt"]
-
-
-def test_read_target_skips_loading_library_media(tmp_path, monkeypatch):
-    with _client_with_books(tmp_path, monkeypatch) as client:
-        assert client.put("/api/read-books/98").status_code == 200
-
-        def unexpected_media_load(cls, path):
-            raise AssertionError("A read target should return before loading media")
-
-        monkeypatch.setattr(
-            pathhandler.Media,
-            "from_text_file",
-            classmethod(unexpected_media_load),
-        )
-
-        response = client.get("/api/path/98?comprehension_threshold=0.8")
-
-    assert response.status_code == 200
-    assert response.json() == []
 
 
 def test_read_state_routes_reject_unknown_books(tmp_path, monkeypatch):

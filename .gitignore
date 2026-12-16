@@ -17,8 +17,6 @@ env/
 *.db
 *.sqlite3
 
-# Generated document graph artifact
-/data/processed/document_graph.json
 /data/processed/current_path.json
 
 

@@ -7,6 +7,9 @@ from math import isfinite
 from typing import Mapping
 
 
+DEFAULT_MIN_COVERAGE = 0.95
+
+
 @dataclass(frozen=True)
 class CoveragePath:
     """A path and its directional coverage at each transition."""
@@ -58,7 +61,7 @@ class CoverageGraph:
         target_id: str,
         *,
         k: int = 5,
-        min_coverage: float = 0.9,
+        min_coverage: float = DEFAULT_MIN_COVERAGE,
         word_counts: Mapping[str, int] | None = None,
     ) -> tuple[CoveragePath, ...]:
         """Return up to ``k`` loopless paths, ordered by total word count."""
@@ -99,7 +102,7 @@ class CoverageGraph:
         target_id: str,
         *,
         k: int = 5,
-        min_coverage: float = 0.9,
+        min_coverage: float = DEFAULT_MIN_COVERAGE,
         excluded_book_ids: tuple[str, ...] = (),
         word_counts: Mapping[str, int] | None = None,
     ) -> tuple[CoveragePath, ...]:
@@ -298,8 +301,7 @@ class CoverageGraph:
             )
             for neighbor_id in sorted(current_scores):
                 if (
-                    neighbor_id in parents
-                    or neighbor_id in blocked_nodes
+                    neighbor_id in blocked_nodes
                     or neighbor_id in excluded_book_ids
                     or (current_id, neighbor_id) in blocked_edges
                     or current_scores[neighbor_id] < min_coverage

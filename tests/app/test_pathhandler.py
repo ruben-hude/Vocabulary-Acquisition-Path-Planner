@@ -167,31 +167,6 @@ def test_get_book_info_returns_description_and_cover(book_files, monkeypatch):
     assert missing.value.status_code == 404
 
 
-def test_similarities_uses_the_precomputed_matrix(book_files, monkeypatch):
-    matrix_path = book_files.parent / "similarity_books.json"
-    matrix_path.write_text(
-        json.dumps({
-            "1": {"2": 0.25, "3": 0.5},
-            "2": {"1": 0.75, "3": 0.6},
-            "3": {"1": 0.4, "2": 0.3},
-        }),
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(pathhandler, "SIMILARITIES_PATH", matrix_path)
-    pathhandler.load_similarities.cache_clear()
-
-    try:
-        result = pathhandler.get_similarities()
-    finally:
-        pathhandler.load_similarities.cache_clear()
-
-    assert result["links"] == [
-        {"source": 1, "target": 2, "similar_percent": 0.25},
-        {"source": 1, "target": 3, "similar_percent": 0.5},
-        {"source": 2, "target": 3, "similar_percent": 0.6},
-    ]
-
-
 def test_user_similarity_combines_vocabulary_from_all_read_books(
     book_files, monkeypatch
 ):
