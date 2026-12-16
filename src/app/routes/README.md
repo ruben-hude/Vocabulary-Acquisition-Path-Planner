@@ -147,7 +147,9 @@ coverage provides the possible first steps, and the search then follows the
 precomputed directed book graph. Each result includes its initial
 `profile_coverage`, book-to-book `coverages`, and overall minimum coverage.
 All transitions, including the initial profile transition, must meet the
-`min_coverage` floor (0–1; default 0.9). Paths are ordered by transition count.
+`min_coverage` floor (0–1; default 0.9). Paths are ordered by the total
+`word_count` of books to read and include that total and the number of
+transitions. The virtual profile-to-first-book edge counts as one transition.
 Books already marked as read are excluded from the start set and routes. The
 page highlights the selected path, including any transition not among the
 five outgoing edges shown for general graph exploration.

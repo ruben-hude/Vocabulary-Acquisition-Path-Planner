@@ -274,7 +274,7 @@ function showProfilePath(path) {
   nodeSelection.classed("path-node", book => pathBookIds.has(book.id));
 }
 
-function validateProfilePath(path, targetId) {
+function validateProfilePath(path, targetId, requireMetrics = false) {
   if (
     !path ||
     !Array.isArray(path.book_ids) ||
@@ -292,7 +292,16 @@ function validateProfilePath(path, targetId) {
     path.minimum_coverage > 1 ||
     path.coverages.some(
       coverage => !Number.isFinite(coverage) || coverage <= 0 || coverage > 1
-    )
+    ) ||
+    (requireMetrics && (
+      !Number.isSafeInteger(path.word_count) ||
+      path.word_count < 0 ||
+      path.transition_count !== path.book_ids.length
+    )) ||
+    (path.word_count !== undefined &&
+      (!Number.isSafeInteger(path.word_count) || path.word_count < 0)) ||
+    (path.transition_count !== undefined &&
+      path.transition_count !== path.book_ids.length)
   ) {
     throw new Error("L’API a renvoyé un parcours directionnel invalide.");
   }
@@ -318,7 +327,7 @@ async function showProfilePaths() {
     if (!Array.isArray(result.paths)) {
       throw new Error("L’API a renvoyé une liste de parcours invalide.");
     }
-    result.paths.forEach(path => validateProfilePath(path, targetId));
+    result.paths.forEach(path => validateProfilePath(path, targetId, true));
     if (result.paths.length === 0) {
       profilePathStatus.textContent =
         "Aucun parcours ne respecte le seuil de couverture de 90 %. La cible est peut-être déjà lue.";
@@ -333,8 +342,13 @@ async function showProfilePaths() {
       button.type = "button";
       button.className = "path-option";
       button.setAttribute("aria-pressed", "false");
-      title.textContent =
-        `Parcours ${index + 1} · ${path.book_ids.length} transition${path.book_ids.length === 1 ? "" : "s"}`;
+      const formattedWordCount = path.word_count.toLocaleString("fr-FR");
+      const transitionCount = path.transition_count;
+      title.textContent = [
+        `Parcours ${index + 1}`,
+        `${formattedWordCount} mot${path.word_count === 1 ? "" : "s"}`,
+        `${transitionCount} transition${transitionCount === 1 ? "" : "s"}`,
+      ].join(" · ");
       details.textContent = [
         `Départ : ${(path.profile_coverage * 100).toFixed(1)} %`,
         `minimum : ${(path.minimum_coverage * 100).toFixed(1)} %`,

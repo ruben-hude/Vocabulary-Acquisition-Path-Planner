@@ -49,6 +49,30 @@ def test_shortest_paths_from_profile_searches_all_starts_and_excludes_read_books
     assert [path.coverages for path in paths] == [(), (0.94,)]
 
 
+def test_profile_paths_are_ordered_by_total_word_count_and_report_transitions():
+    graph = CoverageGraph({
+        "a": {"target": 0.95},
+        "b": {"c": 0.95},
+        "c": {"target": 0.95},
+        "target": {},
+    })
+
+    paths = graph.shortest_paths_from_profile(
+        {"a": 0.99, "b": 0.99},
+        "target",
+        k=2,
+        min_coverage=0.9,
+        word_counts={"a": 1000, "b": 10, "c": 15, "target": 500},
+    )
+
+    assert [path.book_ids for path in paths] == [
+        ("b", "c", "target"),
+        ("a", "target"),
+    ]
+    assert [path.word_count for path in paths] == [525, 1500]
+    assert [len(path.book_ids) for path in paths] == [3, 2]
+
+
 def test_coverage_graph_uses_directional_edges_and_skips_zero_coverage():
     graph = CoverageGraph({
         "a": {"b": 0.8, "c": 0},
@@ -108,3 +132,10 @@ def test_coverage_graph_rejects_invalid_minimum_coverage(min_coverage):
 def test_coverage_graph_rejects_invalid_scores():
     with pytest.raises(ValueError, match="invalid edge"):
         CoverageGraph({"a": {"b": 1.1}, "b": {}})
+
+
+def test_coverage_graph_rejects_incomplete_word_counts():
+    graph = CoverageGraph({"a": {"b": 0.95}, "b": {}})
+
+    with pytest.raises(ValueError, match="word_counts"):
+        graph.shortest_paths("a", "b", word_counts={"b": 10})

@@ -166,15 +166,27 @@ def test_coverage_path_uses_precomputed_scores_without_reading_history(
         pathhandler,
         "load_coverage_graph",
         lambda: CoverageGraph({
-            "11": {"98": 0.84, "12": 0.95},
+            "11": {"98": 0.84, "12": 0.95, "13": 0.94},
             "12": {"98": 0.92},
+            "13": {"98": 0.91},
             "98": {},
         }),
+    )
+    monkeypatch.setattr(
+        pathhandler,
+        "load_books_metadata",
+        lambda: {
+            "11": {"word_count": 5000},
+            "12": {"word_count": 100},
+            "13": {"word_count": 10},
+            "98": {"word_count": 1000},
+        },
     )
 
     with _client_with_graph(tmp_path, monkeypatch) as client:
         books_path = tmp_path / "data" / "raw" / "gutenberg_books"
         (books_path / "book_12.txt").write_text("placeholder", encoding="utf-8")
+        (books_path / "book_13.txt").write_text("placeholder", encoding="utf-8")
         response = client.get("/api/coverage-path/11/98?k=2")
         lower_threshold_response = client.get(
             "/api/coverage-path/11/98?k=2&min_coverage=0.8"
@@ -187,9 +199,18 @@ def test_coverage_path_uses_precomputed_scores_without_reading_history(
         "min_coverage": 0.9,
         "paths": [
             {
+                "book_ids": ["11", "13", "98"],
+                "coverages": [0.94, 0.91],
+                "minimum_coverage": 0.91,
+                "word_count": 1010,
+                "transition_count": 2,
+            },
+            {
                 "book_ids": ["11", "12", "98"],
                 "coverages": [0.95, 0.92],
                 "minimum_coverage": 0.92,
+                "word_count": 1100,
+                "transition_count": 2,
             },
         ],
     }
@@ -225,6 +246,14 @@ def test_profile_coverage_path_starts_from_known_vocabulary_and_caches_scores(
             "98": {"11": 0.91},
         }),
     )
+    monkeypatch.setattr(
+        pathhandler,
+        "load_books_metadata",
+        lambda: {
+            "11": {"word_count": 5000},
+            "98": {"word_count": 1200},
+        },
+    )
 
     with _client_with_graph(tmp_path, monkeypatch) as client:
         monkeypatch.setattr(
@@ -257,6 +286,8 @@ def test_profile_coverage_path_starts_from_known_vocabulary_and_caches_scores(
             "book_ids": ["98"],
             "profile_coverage": 0.8,
             "coverages": [],
+            "word_count": 1200,
+            "transition_count": 1,
             "minimum_coverage": 0.8,
         }],
     }

@@ -1,6 +1,5 @@
 """K shortest paths over a precomputed directional coverage graph."""
 
-from collections import deque
 from dataclasses import dataclass
 import heapq
 import itertools
@@ -14,6 +13,7 @@ class CoveragePath:
 
     book_ids: tuple[str, ...]
     coverages: tuple[float, ...]
+    word_count: int = 0
 
     @property
     def minimum_coverage(self) -> float:
@@ -59,19 +59,22 @@ class CoverageGraph:
         *,
         k: int = 5,
         min_coverage: float = 0.9,
+        word_counts: Mapping[str, int] | None = None,
     ) -> tuple[CoveragePath, ...]:
-        """Return up to ``k`` loopless paths, ordered by edge count."""
+        """Return up to ``k`` loopless paths, ordered by total word count."""
         if source_id not in self.scores or target_id not in self.scores:
             raise ValueError("source and target must be in the graph")
         self._validate_search_options(k, min_coverage)
+        normalized_word_counts = self._normalize_word_counts(word_counts)
         if source_id == target_id:
-            return (CoveragePath((source_id,), ()),)
+            return (CoveragePath((source_id,), (), 0),)
 
         paths = self._k_shortest_paths(
             source_id,
             target_id,
             k,
             min_coverage,
+            normalized_word_counts,
             {},
             set(),
         )
@@ -81,6 +84,10 @@ class CoverageGraph:
                 coverages=tuple(
                     self.scores[source][target]
                     for source, target in zip(path, path[1:])
+                ),
+                word_count=sum(
+                    normalized_word_counts[book_id]
+                    for book_id in path[1:]
                 ),
             )
             for path in paths
@@ -94,11 +101,13 @@ class CoverageGraph:
         k: int = 5,
         min_coverage: float = 0.9,
         excluded_book_ids: tuple[str, ...] = (),
+        word_counts: Mapping[str, int] | None = None,
     ) -> tuple[CoveragePath, ...]:
-        """Return shortest paths from a virtual learner-profile source."""
+        """Return lowest-word-count paths from a virtual profile source."""
         if target_id not in self.scores:
             raise ValueError("target must be in the graph")
         self._validate_search_options(k, min_coverage)
+        normalized_word_counts = self._normalize_word_counts(word_counts)
         if not isinstance(start_scores, Mapping):
             raise ValueError("start_scores must be a mapping")
         if isinstance(excluded_book_ids, str):
@@ -132,6 +141,7 @@ class CoverageGraph:
             target_id,
             k,
             min_coverage,
+            normalized_word_counts,
             {profile_source_id: profile_row},
             excluded,
         )
@@ -142,9 +152,32 @@ class CoverageGraph:
                     self.scores[source][target]
                     for source, target in zip(path[1:], path[2:])
                 ),
+                word_count=sum(
+                    normalized_word_counts[book_id]
+                    for book_id in path[1:]
+                ),
             )
             for path in paths
         )
+
+    def _normalize_word_counts(
+        self,
+        word_counts: Mapping[str, int] | None,
+    ) -> dict[str, int]:
+        if word_counts is None:
+            return dict.fromkeys(self.scores, 1)
+        if not isinstance(word_counts, Mapping) or set(word_counts) != set(
+            self.scores
+        ):
+            raise ValueError("word_counts must contain every graph book")
+        if any(
+            not isinstance(word_count, int)
+            or isinstance(word_count, bool)
+            or word_count < 0
+            for word_count in word_counts.values()
+        ):
+            raise ValueError("word_counts must be non-negative integers")
+        return dict(word_counts)
 
     @staticmethod
     def _validate_search_options(k: int, min_coverage: float) -> None:
@@ -164,6 +197,7 @@ class CoverageGraph:
         target_id: str,
         k: int,
         min_coverage: float,
+        word_counts: Mapping[str, int],
         additional_scores: Mapping[str, Mapping[str, float]],
         excluded_book_ids: set[str],
     ) -> tuple[tuple[str, ...], ...]:
@@ -173,6 +207,7 @@ class CoverageGraph:
             set(),
             set(),
             min_coverage,
+            word_counts,
             additional_scores,
             excluded_book_ids,
         )
@@ -202,6 +237,7 @@ class CoverageGraph:
                     blocked_nodes,
                     blocked_edges,
                     min_coverage,
+                    word_counts,
                     additional_scores,
                     excluded_book_ids,
                 )
@@ -214,7 +250,11 @@ class CoverageGraph:
                 candidate_set.add(candidate)
                 heapq.heappush(
                     candidates,
-                    (len(candidate), candidate, next(counter)),
+                    (
+                        sum(word_counts[book_id] for book_id in candidate[1:]),
+                        candidate,
+                        next(counter),
+                    ),
                 )
 
             if not candidates:
@@ -233,14 +273,25 @@ class CoverageGraph:
         blocked_nodes: set[str],
         blocked_edges: set[tuple[str, str]],
         min_coverage: float,
+        word_counts: Mapping[str, int],
         additional_scores: Mapping[str, Mapping[str, float]],
         excluded_book_ids: set[str],
     ) -> tuple[str, ...] | None:
         parents: dict[str, str | None] = {source_id: None}
-        queue = deque([source_id])
+        queue = [(0, 0, source_id)]
+        distances = {source_id: 0}
+        counter = itertools.count(1)
 
         while queue:
-            current_id = queue.popleft()
+            cost, _, current_id = heapq.heappop(queue)
+            if cost != distances.get(current_id):
+                continue
+            if current_id == target_id:
+                path = [target_id]
+                while path[-1] != source_id:
+                    path.append(parents[path[-1]])
+                path.reverse()
+                return tuple(path)
             current_scores = additional_scores.get(
                 current_id,
                 self.scores.get(current_id, {}),
@@ -254,12 +305,13 @@ class CoverageGraph:
                     or current_scores[neighbor_id] < min_coverage
                 ):
                     continue
+                next_cost = cost + word_counts[neighbor_id]
+                if next_cost >= distances.get(neighbor_id, float("inf")):
+                    continue
+                distances[neighbor_id] = next_cost
                 parents[neighbor_id] = current_id
-                if neighbor_id == target_id:
-                    path = [target_id]
-                    while path[-1] != source_id:
-                        path.append(parents[path[-1]])
-                    path.reverse()
-                    return tuple(path)
-                queue.append(neighbor_id)
+                heapq.heappush(
+                    queue,
+                    (next_cost, next(counter), neighbor_id),
+                )
         return None
