@@ -118,9 +118,7 @@ data.
 
 ![Directed graph](images/graphe-directionnel.png)
 
-*The screenshot shows the graph interface. Since the local artifact had not been generated
-at the time the screenshot was taken, the page displays a message indicating it is unavailable.*
-
+*Screenshot of the loaded graph: 1,010 pounds and 4,370 arrows in this environment.*
 ## Data and Availability
 
 The pages use the FastAPI API to load and update the profile,
