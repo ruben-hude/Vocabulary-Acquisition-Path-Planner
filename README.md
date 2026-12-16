@@ -217,6 +217,6 @@ shortest-path solution.
 
 
 ## Interface Functioning
-Refer to «Fonctionnement.md» available in the file «docs» to discover how the interface works.
+Refer to [Fonctionnement.md](docs/Fonctionnement.md) to discover how the interface works.
 
 
