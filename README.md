@@ -212,27 +212,11 @@ shortest-path solution.
 - Maybe adapt the word exposure before adding a word to the known vocabulary and sharpen the the understanding model.
 - Add several languages available.
 - Lead user experiments by letting people use the system for several hours, days or weeks and conclude about the usefulness of the system.
+- Add the possibility to the user to prohibit a book suggested by one of the paths computed by the algorithm.
+- Add more customization by the user. For instance the user could choose their favorite literary formats like novella, novel, poems collection, biography... They could choose particular styles like love stories, epic adventures or dramas.. It could also be possible to select their most-liked author and so on.
 
-## Open Questions
 
-- How should comprehension be estimated from vocabulary coverage?
-- How should related word forms be grouped?
-- Should media cost depend on length, difficulty, or both?
-- Should the planner optimize reading time, number of media items, vocabulary
-  acquisition, or a weighted combination?
-- Would a mixed-integer linear programming formulation be useful?
-- Can a practical heuristic be found for A*?
-- How should the user interface present and adjust a recommended path?
+## Interface Functioning
+Refer to «Fonctionnement.md» available in the file «docs» to discover how the interface works.
 
-## Roadmap
 
-- [x] Define the data model for word groups, media, and learner vocabulary.
-- [x] Implement text comparison and vocabulary coverage metrics.
-- [x] Build an implicit graph representation.
-- [x] Implement a baseline path search, starting with Dijkstra's algorithm.
-- [ ] Support more different media
-- [ ] Add better representation of learner's vocabulary
-- [ ] Add realistic media-cost and comprehension models.
-- [ ] Evaluate heuristic and approximate search methods to find path on larger data sets.
-- [ ] Design a user interface for creating, inspecting, and adapting learning
-   paths.
