@@ -5,3 +5,14 @@ services:
       - "8000:8000"
     volumes:
       - ./data:/app/data
+
+  data-init:
+    build: .
+    profiles:
+      - data-init
+    volumes:
+      - ./data:/app/data
+    command:
+      - python
+      - scripts/initialize_data_bundle.py
+      - --replace-corpus

@@ -25,8 +25,13 @@ target level/media while taking the cost of each piece of media into account.
 Install Docker Desktop, launch it then run the following command from the project root:
 
 ```bash
+docker compose run --build --rm data-init
 docker compose up --build
 ```
+
+The initialization command downloads and installs the book-data bundle on the
+first setup. It requires the archive to be published as a GitHub Release asset;
+see the data bundle instructions below.
 
 The first run builds the image and installs the Python dependencies. Docker
 reuses the built image on subsequent runs, so the libraries are not installed
@@ -39,23 +44,29 @@ dependencies, rebuild the image with `docker compose up --build`.
 
 ### Local Python environment
 
-Alternatively, create and activate a virtual environment from the project
-root, then install the dependencies from the shared requirements file.
+Install Python 3.13 first, matching the version used by Docker. From the
+project root, create a virtual environment and install the dependencies from
+the shared requirements file. The commands below invoke the venv's interpreter
+directly, so activating it is optional.
 
 ### Windows (PowerShell)
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+py -3.13 --version
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe --version
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 ### macOS and Linux
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+python3.13 --version
+python3.13 -m venv .venv
+.venv/bin/python --version
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
 ```
 
 Run the test suite from the project root.
@@ -69,10 +80,44 @@ Run the test suite from the project root.
 ### macOS and Linux
 
 ```bash
-python3 -m pytest
+.venv/bin/python -m pytest
 ```
 
 For instructions on running the project scripts, see [docs/SCRIPTS.md](docs/SCRIPTS.md).
+For application routes and API workflows, see [docs/APP_ROUTES.md](docs/APP_ROUTES.md).
+
+## Initialize the bundled book data
+
+After the data bundle has been published as a GitHub Release asset, initialize
+the corpus once. The command downloads the configured archive, checks its
+SHA-256, installs the books and matching JSON files, and refreshes the
+precomputed graph's source fingerprint. It does not replace the profile,
+reading history, or preferences.
+
+### Windows (PowerShell, using the venv)
+
+```powershell
+.\.venv\Scripts\python.exe scripts\initialize_data_bundle.py --replace-corpus
+```
+
+### macOS and Linux (using the venv)
+
+```bash
+.venv/bin/python scripts/initialize_data_bundle.py --replace-corpus
+```
+
+### Docker
+
+```bash
+docker compose run --rm data-init
+```
+
+The bundle configuration is in `data/bootstrap/manifest.json`. To rebuild the
+release archive from the local corpus, run
+`.\.venv\Scripts\python.exe scripts\package_data_bundle.py` on Windows or
+`.venv/bin/python scripts/package_data_bundle.py` on macOS and Linux. Upload the
+resulting `data/bootstrap/book-library-v1.tar.gz` to a GitHub Release with the
+same asset name.
 
 ## Download books and complete their metadata
 
@@ -142,6 +187,7 @@ From the project root, use the instructions for your operating system.
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
+.\.venv\Scripts\python.exe scripts\initialize_data_bundle.py --replace-corpus
 .\.venv\Scripts\python.exe -m fastapi dev src/app/main.py
 ```
 
@@ -149,90 +195,77 @@ $env:PYTHONPATH = "$PWD\src"
 
 ```bash
 export PYTHONPATH=src
+.venv/bin/python scripts/initialize_data_bundle.py --replace-corpus
 .venv/bin/python -m fastapi dev src/app/main.py
 ```
+
+On an already initialized checkout, skip the initialization command to keep
+your current corpus and local profile data.
 
 Keep the terminal open while using the application, then visit
 <http://127.0.0.1:8000/>. Do not open the HTML file directly in the browser;
 the page needs the API provided by the server. Press `Ctrl+C` in the terminal
 to stop the server.
 
+Lire , lignes 1 à 200
+Completed with input: {
+  "path": "D:\\Documents\\IMTA\\A2\\PROCOM\\Git\\Vocabulary-Acquisition-Path-Planner\\README.md",
+  "view_range": [
+    1,
+    200
+  ]
+}
+
+Voici une proposition de texte pour remplacer les sections **Problem Model** et **Path Search** du fichier `README.md`, afin qu'elles reflètent fidèlement l'état actuel et l'architecture réelle du projet :
+
+---
+
 ## Problem Model
 
-### Word groups
+### Word families & groups
 
-Words should be grouped by their grammatical or morphological relationships.
-For example, *play*, *player*, and *playing* should not necessarily be treated
-as completely independent learning goals. We can even treat them as the same 
-learning goal.
+Words are grouped into morphological word families and frequency tiers (sourced from standardized lexical registries, such as comprehensive Excel-based word-family lists) so that inflections and related terms are handled coherently.
 
-### Media representation
+### Media (Book) representation
 
-Each piece of media may be represented by:
+Each piece of media (corpus books) is processed into a `Media` representation containing:
+- the unique word groups it contains alongside their occurrence counts;
+- its total word count and metadata (title, author, publication date).
 
-- the words or word groups it contains and their number of occurences;
-- its reading or exposure cost;
-- potentially, additional information such as length or genre (not planned).
+### Learner profile & vocabulary coverage
 
-The cost model should reflect the learner's effort. For example, reading five
-short stories may be preferable to reading three very long books, even if both
-options expose the learner to a similar amount of vocabulary.
+The learner's reading history and acquired vocabulary are tracked dynamically. The application computes coverage percentages against corpus texts based on the set of books the user has marked as read, establishing a baseline profile of known vocabulary to personalize recommendations.
 
-### Learner vocabulary
+---
 
-The learner's known vocabulary should be represented by a lightweight,
-incrementally updatable structure. Because path-search algorithms may explore
-and backtrack frequently, the implementation should eventually support
-efficiently applying and undoing temporary vocabulary updates.
+## Path Search & Coverage Graph
 
-The vocabulary representation should also provide a way to compare a text with
-the learner's current knowledge and estimate how understandable that text is.
+Instead of exploring an implicit vertex-state space dynamically, the path planner relies on a **precomputed directional coverage graph** (`CoverageGraph`):
 
-## Path Search
+- **Nodes:** Each node represents a book from the corpus.
+- **Directed Edges:** An edge from book $A$ to book $B$ represents the vocabulary coverage of book $B$ attained after reading book $A$.
+- **Coverage Threshold (`min_coverage`):** Transitions are filtered by a configurable minimum coverage threshold (defaulting to 95%, following vocabulary acquisition research such as Paul Nation's work). A book transition is only considered valid if the preceding books provide at least the required percentage of known vocabulary.
 
-The intended graph is implicit rather than explicitly materialized:
+### K-Shortest Paths Algorithm
 
-- a vertex represents a pair `(media, vocabulary state)`;
-- an edge connects two vertices when the media items are different and the
-  current vocabulary makes the next item sufficiently understandable;
-- the edge cost represents the effort required to complete the next item. This threshold is set at 95% of common vocabulary, this means a book will not be directly suggested to the user if they do not master at least 95% of vocabulary inside this book. This figure is based on the research work of Paul Nation (Learning Vocabulary in Another Language - I.S.P Nation - Victoria University of Wellington - 2001). 
+To compute learning paths—either between two specific books or starting from the learner's reading history profile—the application utilizes a **K-shortest path algorithm** (adapted from Yen's algorithm combined with BFS):
 
-An initial implementation could use Dijkstra's algorithm to establish a
-baseline. A* or another informed search algorithm may be considered later if a
-useful heuristic can be defined.
-
-Because the graph and vocabulary state may become large, approximate or
-recursive approaches may also be useful. The project should avoid assuming
-that the problem always satisfies the conditions required for a straightforward
-shortest-path solution.
+1. **Shortest Path Search:** Finds loopless paths that satisfy the minimum coverage constraints at each transition, ordered primarily by the number of hops (books to read).
+2. **K-Alternatives:** Generates up to $k$ alternative pathways to give learners flexible options matching their target books or proficiency levels.
 
 ## Outlooks
+- Improve the algorithm to enable the calculation of the coverage graph for 100,000 texts by using advanced nearest neighbor search such as HNSW, IVF-PQ, RaBitQ, ScaNN, etc. With 1,000 books, the algorithm can reach a threshold of 90% between two books, but not 95%, which is necessary according to P.Nation.
+- Change the algorithm to optimize the path by minimizing the number of word to read and not the number of books (which can have a very different number of words)
 - Add movies or TV shows suggestions by using the dialogues, must adapt the word exposure to integrate it to the known vocabulary and may be adapt the threshold. Indeed a movie might be easier to understand than a book even if the user does not master 95% of the vocabulary thanks to the context given by the staging.
-- In a real use, how manage the database. Must the user download every single book ? 
-- Maybe adapt the word exposure before adding a word to the known vocabulary and sharpen the the understanding model.
-- Add several languages available.
+- In a real use, the user can not download thousands of books, it will be necessary to store data on a distant server. We should also examine how much memory is required to store the graph, depending on the number of available books.
+- Adapt the word exposure before adding a word to the known vocabulary and sharpen the the understanding model.
+- Add other languages.
 - Lead user experiments by letting people use the system for several hours, days or weeks and conclude about the usefulness of the system.
+- Add the possibility to the user to prohibit a book suggested by one of the paths computed by the algorithm.
+- Add more customization by the user. For instance the user could choose their favorite literary formats like novella, novel, poems collection, biography... They could choose particular styles like love stories, epic adventures or dramas.. It could also be possible to select their most-liked author and so on.
 
-## Open Questions
 
-- How should comprehension be estimated from vocabulary coverage?
-- How should related word forms be grouped?
-- Should media cost depend on length, difficulty, or both?
-- Should the planner optimize reading time, number of media items, vocabulary
-  acquisition, or a weighted combination?
-- Would a mixed-integer linear programming formulation be useful?
-- Can a practical heuristic be found for A*?
-- How should the user interface present and adjust a recommended path?
+## Interface Functioning
+Refer to [Fonctionnement.md](docs/Fonctionnement.md) to discover how the interface works.
 
-## Roadmap
 
-- [x] Define the data model for word groups, media, and learner vocabulary.
-- [x] Implement text comparison and vocabulary coverage metrics.
-- [x] Build an implicit graph representation.
-- [x] Implement a baseline path search, starting with Dijkstra's algorithm.
-- [ ] Support more different media
-- [ ] Add better representation of learner's vocabulary
-- [ ] Add realistic media-cost and comprehension models.
-- [ ] Evaluate heuristic and approximate search methods to find path on larger data sets.
-- [ ] Design a user interface for creating, inspecting, and adapting learning
-   paths.

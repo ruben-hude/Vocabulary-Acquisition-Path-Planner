@@ -424,8 +424,10 @@
     );
   }
 
-  function populateBookControls(catalog, readBooks) {
+  function populateBookControls(catalog) {
     booksById = new Map(catalog.map(book => [String(book.id), book]));
+  }
+
   function initializeBookControls(readBooks) {
     readBookIds = new Set(readBooks.map(book => normalizeBookId(book.id)));
 
@@ -433,6 +435,14 @@
     document.querySelector("#read-book-search-status").textContent =
       "Saisis un titre ou un auteur pour rechercher.";
     updateReadBookAction();
+  }
+
+  async function loadBookCatalog() {
+    const catalogData = await getJSON(API.books);
+    if (!Array.isArray(catalogData.books)) {
+      throw new Error("L’API a renvoyé un catalogue de livres invalide.");
+    }
+    return catalogData.books;
   }
 
   function findBooksMatchingQuery(query) {
@@ -580,13 +590,14 @@
   // ---------- Lancement ----------
   async function init() {
     try {
-      const [profile, readBooks, catalogData, savedPath, preferences] = await Promise.all([
+      const [profile, readBooks, catalog, savedPath, preferences] = await Promise.all([
         getJSON(API.profile),
         getJSON(API.readBooks),
         loadBookCatalog(),
         getJSON(API.currentPath),
         getJSON(API.preferences),
       ]);
+      populateBookControls(catalog);
       initializeBookControls(readBooks);
       currentPath = savedPath;
       currentPreferences = preferences;

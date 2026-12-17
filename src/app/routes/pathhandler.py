@@ -1,3 +1,4 @@
+import heapq
 import json
 import random
 from functools import lru_cache
@@ -13,6 +14,9 @@ from vocabulary_acquisition_path_planner.models.learner_vocabulary import (
 from vocabulary_acquisition_path_planner.models.media import Media
 from app.services.data_provider import data_service
 from app.services.precomputed_coverage_graph import load_coverage_graph
+from vocabulary_acquisition_path_planner.search.coverage_graph import (
+    CoverageGraph,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 BOOKS_PATH = PROJECT_ROOT / "data" / "raw" / "gutenberg_books" # Path to the folder containing the books
@@ -185,6 +189,14 @@ def get_coverage_graph():
     """Return displayed transitions and invisible similarity layout links."""
     graph = load_coverage_graph()
     min_coverage = data_service.get_preferences().min_coverage
+    return _coverage_graph_response(graph, min_coverage)
+
+
+@lru_cache(maxsize=8)
+def _coverage_graph_response(
+    graph: CoverageGraph,
+    min_coverage: float,
+) -> dict[str, object]:
     neighbor_limit = 5
     incoming_by_target = {target_id: [] for target_id in graph.scores}
     links = []
@@ -202,10 +214,11 @@ def get_coverage_graph():
                 "target": target_id,
                 "coverage": coverage,
             }
-            for target_id, coverage in sorted(
+            for target_id, coverage in heapq.nsmallest(
+                neighbor_limit,
                 eligible_neighbors,
                 key=lambda edge: (-edge[1], edge[0]),
-            )[:neighbor_limit]
+            )
         )
 
     incoming_links = [
@@ -215,10 +228,11 @@ def get_coverage_graph():
             "coverage": coverage,
         }
         for target_id in sorted(incoming_by_target)
-        for source_id, coverage in sorted(
+        for source_id, coverage in heapq.nsmallest(
+            neighbor_limit,
             incoming_by_target[target_id],
             key=lambda edge: (-edge[1], edge[0]),
-        )[:neighbor_limit]
+        )
     ]
     return {
         "neighbor_limit": neighbor_limit,
@@ -250,10 +264,11 @@ def _similarity_layout_links(
             )
             if similarity > 0:
                 neighbors.append((target_id, similarity))
-        best_neighbors[source_id] = sorted(
+        best_neighbors[source_id] = heapq.nsmallest(
+            neighbor_limit,
             neighbors,
             key=lambda edge: (-edge[1], edge[0]),
-        )[:neighbor_limit]
+        )
 
     selected_pairs = {}
     for source_id, neighbors in best_neighbors.items():

@@ -347,6 +347,42 @@ def test_saved_preference_controls_graph_and_path_defaults(
     assert path_response.json()["paths"][0]["coverages"] == [0.84]
 
 
+def test_coverage_graph_response_cache_respects_minimum_coverage(
+    tmp_path,
+    monkeypatch,
+):
+    graph = CoverageGraph({
+        "11": {"98": 0.84},
+        "98": {},
+    })
+    current_minimum = [0.95]
+    monkeypatch.setattr(
+        pathhandler,
+        "load_coverage_graph",
+        lambda: graph,
+    )
+    with _client_with_book_data(tmp_path, monkeypatch) as client:
+        monkeypatch.setattr(
+            pathhandler,
+            "data_service",
+            SimpleNamespace(
+                get_preferences=lambda: Preferences(
+                    genres=[],
+                    favorite_books=[],
+                    min_coverage=current_minimum[0],
+                ),
+            ),
+        )
+        strict_response = client.get("/api/coverage-graph")
+        current_minimum[0] = 0.8
+        relaxed_response = client.get("/api/coverage-graph")
+
+    assert strict_response.json()["links"] == []
+    assert relaxed_response.json()["links"] == [
+        {"source": "11", "target": "98", "coverage": 0.84},
+    ]
+
+
 def test_profile_coverage_path_starts_from_known_vocabulary_and_caches_scores(
     tmp_path,
     monkeypatch,
