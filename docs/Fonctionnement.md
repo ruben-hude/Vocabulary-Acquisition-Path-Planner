@@ -117,13 +117,12 @@ See [SCRIPTS.md](SCRIPTS.md) for prerequisites and the order in which to generat
 data.
 
 ![Directed graph](images/graphe-directionnel.png)
-
 *Screenshot of the loaded graph: 1,010 pounds and 4,370 arrows in this environment.*
 
 ![Directed graph](images/sélection-livre.png)
-*Screenshot of selected book thanks to the search bar, their "Frankenstein or the modern Prometheus" has been selected as the target book*
+*Screenshot of a book selected in the graph thanks to the search bar*
 
-![Directed graph](images/parcours-proposé.png)
+![Directed graph](images/parcours-proposés.png)
 *Screenshot of one among the five paths suggested*
 
 ![Directed graph](images/accès-fiche-livre.png)
