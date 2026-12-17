@@ -1,2 +1,5 @@
-#Ignore the reading_history for the user to be personal
+# Per-user profile, reading history, preferences, and current path.
+profile.json
 reading_history.json
+user_preferences.json
+current_path.json

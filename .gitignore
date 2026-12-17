@@ -17,9 +17,6 @@ env/
 *.db
 *.sqlite3
 
-/data/processed/current_path.json
-
-
 # Local secrets and OS files
 .env
 .DS_Store
