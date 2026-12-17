@@ -127,7 +127,7 @@ data.
 *Screenshot of one among the five paths suggested*
 
 ![Directed graph](images/accès-fiche-livre.png)
-*The algorithm suggest an intermediary book, the user can access to the cover and a resume by clicking on the book name on the right of the screen*
+*Screenshot of the suggestion of the algorithm an intermediary book, the user can access to the cover and a resume by clicking on the book name on the right of the screen*
 
 ## Data and Availability
 
