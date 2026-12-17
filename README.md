@@ -262,6 +262,7 @@ To compute learning paths—either between two specific books or starting from t
 - Lead user experiments by letting people use the system for several hours, days or weeks and conclude about the usefulness of the system.
 - Add the possibility to the user to prohibit a book suggested by one of the paths computed by the algorithm.
 - Add more customization by the user. For instance the user could choose their favorite literary formats like novella, novel, poems collection, biography... They could choose particular styles like love stories, epic adventures or dramas.. It could also be possible to select their most-liked author and so on.
+- Add the possibility to find books through the author name
 
 
 ## Interface Functioning
