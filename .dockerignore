@@ -7,13 +7,7 @@ __pycache__
 .pytest_cache
 *.egg-info
 data/raw/gutenberg_books/*.txt
-!data/raw/gutenberg_books/book_11.txt
-!data/raw/gutenberg_books/book_84.txt
-!data/raw/gutenberg_books/book_98.txt
-!data/raw/gutenberg_books/book_345.txt
-!data/raw/gutenberg_books/book_1232.txt
-!data/raw/gutenberg_books/book_1342.txt
-!data/raw/gutenberg_books/book_1513.txt
-!data/raw/gutenberg_books/book_1661.txt
-!data/raw/gutenberg_books/book_2701.txt
-!data/raw/gutenberg_books/book_64317.txt
+data/bootstrap/*.tar.gz
+data/books_metadata.json
+data/raw/similarity_books.json
+data/processed/coverage_graph.json

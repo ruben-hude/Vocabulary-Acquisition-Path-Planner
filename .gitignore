@@ -26,3 +26,8 @@ env/
 # Build artifacts and raw catalog cache
 *.egg-info/
 data/raw/pg_catalog.csv.gz
+/data/bootstrap/*.tar.gz
+/data/books_metadata.json
+/data/raw/gutenberg_books/*.txt
+/data/raw/similarity_books.json
+/data/processed/coverage_graph.json

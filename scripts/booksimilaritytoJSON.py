@@ -49,6 +49,7 @@ def build_book_similarity_json(
         for book_id, book_occurrences in occurrences.items()
     }
 
+    total_books = len(book_ids)
     for index, book_id in enumerate(book_ids):
         for other_book_id in book_ids[index + 1 :]:
             common_groups = group_sets[book_id] & group_sets[other_book_id]
@@ -63,6 +64,15 @@ def build_book_similarity_json(
                         total_occurrences[target_id],
                     )
                 )
+        completed_books = index + 1
+        print(
+            f"\rLivres calculés : {completed_books}/{total_books}",
+            end="",
+            flush=True,
+        )
+
+    if total_books:
+        print()
 
     return similarities
 
