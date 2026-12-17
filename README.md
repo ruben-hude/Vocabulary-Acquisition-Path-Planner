@@ -207,8 +207,9 @@ that the problem always satisfies the conditions required for a straightforward
 shortest-path solution.
 
 ## Outlooks
+- Choose a more suitable programming language, use a more powerful device, or improve the algorithm to enable the calculation of the coverage graph for 10,000 books. Furthermore, with 1,000 books, the algorithm can reach a threshold of 90% between two books, but not 95%, which is necessary according to P.Nation.
 - Add movies or TV shows suggestions by using the dialogues, must adapt the word exposure to integrate it to the known vocabulary and may be adapt the threshold. Indeed a movie might be easier to understand than a book even if the user does not master 95% of the vocabulary thanks to the context given by the staging.
-- In a real use, how manage the database. Must the user download every single book ? 
+- In a real use, the user can not download thousands of books, it will be necessary to store data on a distant server.
 - Maybe adapt the word exposure before adding a word to the known vocabulary and sharpen the the understanding model.
 - Add several languages available.
 - Lead user experiments by letting people use the system for several hours, days or weeks and conclude about the usefulness of the system.
