@@ -25,8 +25,13 @@ target level/media while taking the cost of each piece of media into account.
 Install Docker Desktop, launch it then run the following command from the project root:
 
 ```bash
+docker compose run --build --rm data-init
 docker compose up --build
 ```
+
+The initialization command downloads and installs the book-data bundle on the
+first setup. It requires the archive to be published as a GitHub Release asset;
+see the data bundle instructions below.
 
 The first run builds the image and installs the Python dependencies. Docker
 reuses the built image on subsequent runs, so the libraries are not installed
@@ -39,23 +44,29 @@ dependencies, rebuild the image with `docker compose up --build`.
 
 ### Local Python environment
 
-Alternatively, create and activate a virtual environment from the project
-root, then install the dependencies from the shared requirements file.
+Install Python 3.13 first, matching the version used by Docker. From the
+project root, create a virtual environment and install the dependencies from
+the shared requirements file. The commands below invoke the venv's interpreter
+directly, so activating it is optional.
 
 ### Windows (PowerShell)
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+py -3.13 --version
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe --version
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 ### macOS and Linux
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+python3.13 --version
+python3.13 -m venv .venv
+.venv/bin/python --version
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
 ```
 
 Run the test suite from the project root.
@@ -69,10 +80,44 @@ Run the test suite from the project root.
 ### macOS and Linux
 
 ```bash
-python3 -m pytest
+.venv/bin/python -m pytest
 ```
 
 For instructions on running the project scripts, see [docs/SCRIPTS.md](docs/SCRIPTS.md).
+For application routes and API workflows, see [docs/APP_ROUTES.md](docs/APP_ROUTES.md).
+
+## Initialize the bundled book data
+
+After the data bundle has been published as a GitHub Release asset, initialize
+the corpus once. The command downloads the configured archive, checks its
+SHA-256, installs the books and matching JSON files, and refreshes the
+precomputed graph's source fingerprint. It does not replace the profile,
+reading history, or preferences.
+
+### Windows (PowerShell, using the venv)
+
+```powershell
+.\.venv\Scripts\python.exe scripts\initialize_data_bundle.py --replace-corpus
+```
+
+### macOS and Linux (using the venv)
+
+```bash
+.venv/bin/python scripts/initialize_data_bundle.py --replace-corpus
+```
+
+### Docker
+
+```bash
+docker compose run --rm data-init
+```
+
+The bundle configuration is in `data/bootstrap/manifest.json`. To rebuild the
+release archive from the local corpus, run
+`.\.venv\Scripts\python.exe scripts\package_data_bundle.py` on Windows or
+`.venv/bin/python scripts/package_data_bundle.py` on macOS and Linux. Upload the
+resulting `data/bootstrap/book-library-v1.tar.gz` to a GitHub Release with the
+same asset name.
 
 ## Download books and complete their metadata
 
@@ -142,6 +187,7 @@ From the project root, use the instructions for your operating system.
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
+.\.venv\Scripts\python.exe scripts\initialize_data_bundle.py --replace-corpus
 .\.venv\Scripts\python.exe -m fastapi dev src/app/main.py
 ```
 
@@ -149,8 +195,12 @@ $env:PYTHONPATH = "$PWD\src"
 
 ```bash
 export PYTHONPATH=src
+.venv/bin/python scripts/initialize_data_bundle.py --replace-corpus
 .venv/bin/python -m fastapi dev src/app/main.py
 ```
+
+On an already initialized checkout, skip the initialization command to keep
+your current corpus and local profile data.
 
 Keep the terminal open while using the application, then visit
 <http://127.0.0.1:8000/>. Do not open the HTML file directly in the browser;

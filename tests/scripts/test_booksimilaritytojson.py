@@ -14,6 +14,11 @@ from vocabulary_acquisition_path_planner.models.media import Media
 
 
 def test_downloaded_text_ids_match_metadata_ids():
+    if not METADATA_PATH.exists() or not any(
+        BOOK_DIRECTORY.glob("book_*.txt")
+    ):
+        pytest.skip("Initialize the book-data bundle to test the local corpus.")
+
     metadata = json.loads(METADATA_PATH.read_text(encoding="utf-8"))
     metadata_ids = {int(book_id) for book_id in metadata}
     text_book_ids = {
@@ -53,6 +58,19 @@ def test_similarity_matrix_contains_both_directions_without_self_pairs():
         "1": {"2": 0.4},
         "2": {"1": 1.0},
     }
+
+
+def test_similarity_matrix_reports_completed_book_count(capsys):
+    books = {
+        1: Media({"read": 1}),
+        2: Media({"read": 2}),
+    }
+
+    build_book_similarity_json({"1": {}, "2": {}}, books)
+
+    output = capsys.readouterr().out
+    assert "Livres calculés : 1/2" in output
+    assert "Livres calculés : 2/2" in output
 
 
 def test_check_book_ids_rejects_text_without_metadata():
