@@ -375,6 +375,7 @@ def get_coverage_paths(
             detail="Source or target book not found",
         )
 
+    word_counts = _coverage_path_word_counts(book_paths)
     min_coverage = (
         data_service.get_preferences().min_coverage
         if min_coverage is None
@@ -387,6 +388,7 @@ def get_coverage_paths(
             target_id,
             k=k,
             min_coverage=min_coverage,
+            word_counts=word_counts,
         )
     except ValueError as error:
         raise HTTPException(
@@ -403,6 +405,8 @@ def get_coverage_paths(
                 "book_ids": path.book_ids,
                 "coverages": path.coverages,
                 "minimum_coverage": path.minimum_coverage,
+                "word_count": path.word_count,
+                "transition_count": len(path.book_ids) - 1,
             }
             for path in paths
         ],
@@ -421,6 +425,32 @@ def _read_book_ids(book_paths: dict[str, Path]) -> set[str]:
         if isinstance(reading_history.get(book_path.name), dict)
         and reading_history[book_path.name].get("is_read") is True
     }
+
+
+def _coverage_path_word_counts(
+    book_paths: dict[str, Path],
+) -> dict[str, int]:
+    """Return validated word counts for each book in the coverage graph."""
+    metadata = load_books_metadata()
+    word_counts = {}
+    for book_id in book_paths:
+        book_metadata = metadata.get(book_id)
+        word_count = (
+            book_metadata.get("word_count")
+            if isinstance(book_metadata, dict)
+            else None
+        )
+        if (
+            not isinstance(word_count, int)
+            or isinstance(word_count, bool)
+            or word_count < 0
+        ):
+            raise HTTPException(
+                status_code=503,
+                detail=f"Word count is unavailable for book {book_id}.",
+            )
+        word_counts[book_id] = word_count
+    return word_counts
 
 
 @lru_cache(maxsize=1)
@@ -496,6 +526,7 @@ def get_profile_coverage_paths(
         tuple(sorted(read_book_ids)),
         str(BOOKS_PATH.resolve()),
     )
+    word_counts = _coverage_path_word_counts(book_paths)
     try:
         paths = graph.shortest_paths_from_profile(
             profile_scores,
@@ -503,6 +534,7 @@ def get_profile_coverage_paths(
             k=k,
             min_coverage=min_coverage,
             excluded_book_ids=tuple(sorted(read_book_ids)),
+            word_counts=word_counts,
         )
     except ValueError as error:
         raise HTTPException(
@@ -518,6 +550,8 @@ def get_profile_coverage_paths(
                 "book_ids": path.book_ids,
                 "profile_coverage": profile_scores[path.book_ids[0]],
                 "coverages": path.coverages,
+                "word_count": path.word_count,
+                "transition_count": len(path.book_ids),
                 "minimum_coverage": min(
                     (profile_scores[path.book_ids[0]], *path.coverages),
                 ),

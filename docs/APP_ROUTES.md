@@ -53,8 +53,12 @@ Select a target book and choose **Chercher un chemin vers ce livre** to find
 paths from the learner's known vocabulary. The page requests
 `GET /api/coverage-path/{target_id}?k=5`. Profile-to-book
 coverage provides the possible first steps, and the search then follows the
-precomputed directed book graph. Every transition, including the initial
-profile transition, must meet the configured minimum-coverage floor.
+precomputed directed book graph. Each result includes its initial
+`profile_coverage`, book-to-book `coverages`, and overall minimum coverage.
+Every transition, including the initial profile transition, must meet the
+configured minimum-coverage floor (default 95%). Paths are ordered by the
+total `word_count` of books to read and include that total and the number of
+transitions. The virtual profile-to-first-book edge counts as one transition.
 Already-read books are excluded. The page can also display transitions in a
 selected path that are not among the five edges returned for general graph
 exploration.
