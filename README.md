@@ -207,54 +207,51 @@ Keep the terminal open while using the application, then visit
 the page needs the API provided by the server. Press `Ctrl+C` in the terminal
 to stop the server.
 
+Lire , lignes 1 à 200
+Completed with input: {
+  "path": "D:\\Documents\\IMTA\\A2\\PROCOM\\Git\\Vocabulary-Acquisition-Path-Planner\\README.md",
+  "view_range": [
+    1,
+    200
+  ]
+}
+
+Voici une proposition de texte pour remplacer les sections **Problem Model** et **Path Search** du fichier `README.md`, afin qu'elles reflètent fidèlement l'état actuel et l'architecture réelle du projet :
+
+---
+
 ## Problem Model
 
-### Word groups
+### Word families & groups
 
-Words should be grouped by their grammatical or morphological relationships.
-For example, *play*, *player*, and *playing* should not necessarily be treated
-as completely independent learning goals. We can even treat them as the same 
-learning goal.
+Words are grouped into morphological word families and frequency tiers (sourced from standardized lexical registries, such as comprehensive Excel-based word-family lists) so that inflections and related terms are handled coherently.
 
-### Media representation
+### Media (Book) representation
 
-Each piece of media may be represented by:
+Each piece of media (corpus books) is processed into a `Media` representation containing:
+- the unique word groups it contains alongside their occurrence counts;
+- its total word count and metadata (title, author, publication date).
 
-- the words or word groups it contains and their number of occurences;
-- its reading or exposure cost;
-- potentially, additional information such as length or genre (not planned).
+### Learner profile & vocabulary coverage
 
-The cost model should reflect the learner's effort. For example, reading five
-short stories may be preferable to reading three very long books, even if both
-options expose the learner to a similar amount of vocabulary.
+The learner's reading history and acquired vocabulary are tracked dynamically. The application computes coverage percentages against corpus texts based on the set of books the user has marked as read, establishing a baseline profile of known vocabulary to personalize recommendations.
 
-### Learner vocabulary
+---
 
-The learner's known vocabulary should be represented by a lightweight,
-incrementally updatable structure. Because path-search algorithms may explore
-and backtrack frequently, the implementation should eventually support
-efficiently applying and undoing temporary vocabulary updates.
+## Path Search & Coverage Graph
 
-The vocabulary representation should also provide a way to compare a text with
-the learner's current knowledge and estimate how understandable that text is.
+Instead of exploring an implicit vertex-state space dynamically, the path planner relies on a **precomputed directional coverage graph** (`CoverageGraph`):
 
-## Path Search
+- **Nodes:** Each node represents a book from the corpus.
+- **Directed Edges:** An edge from book $A$ to book $B$ represents the vocabulary coverage of book $B$ attained after reading book $A$.
+- **Coverage Threshold (`min_coverage`):** Transitions are filtered by a configurable minimum coverage threshold (defaulting to 95%, following vocabulary acquisition research such as Paul Nation's work). A book transition is only considered valid if the preceding books provide at least the required percentage of known vocabulary.
 
-The intended graph is implicit rather than explicitly materialized:
+### K-Shortest Paths Algorithm
 
-- a vertex represents a pair `(media, vocabulary state)`;
-- an edge connects two vertices when the media items are different and the
-  current vocabulary makes the next item sufficiently understandable;
-- the edge cost represents the effort required to complete the next item. This threshold is set at 95% of common vocabulary, this means a book will not be directly suggested to the user if they do not master at least 95% of vocabulary inside this book. This figure is based on the research work of Paul Nation (Learning Vocabulary in Another Language - I.S.P Nation - Victoria University of Wellington - 2001). 
+To compute learning paths—either between two specific books or starting from the learner's reading history profile—the application utilizes a **K-shortest path algorithm** (adapted from Yen's algorithm combined with BFS):
 
-An initial implementation could use Dijkstra's algorithm to establish a
-baseline. A* or another informed search algorithm may be considered later if a
-useful heuristic can be defined.
-
-Because the graph and vocabulary state may become large, approximate or
-recursive approaches may also be useful. The project should avoid assuming
-that the problem always satisfies the conditions required for a straightforward
-shortest-path solution.
+1. **Shortest Path Search:** Finds loopless paths that satisfy the minimum coverage constraints at each transition, ordered primarily by the number of hops (books to read).
+2. **K-Alternatives:** Generates up to $k$ alternative pathways to give learners flexible options matching their target books or proficiency levels.
 
 ## Outlooks
 - Choose a more suitable programming language, use a more powerful device, or improve the algorithm to enable the calculation of the coverage graph for 10,000 books. Furthermore, with 1,000 books, the algorithm can reach a threshold of 90% between two books, but not 95%, which is necessary according to P.Nation.
