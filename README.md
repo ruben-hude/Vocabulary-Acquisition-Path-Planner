@@ -254,15 +254,15 @@ To compute learning paths—either between two specific books or starting from t
 2. **K-Alternatives:** Generates up to $k$ alternative pathways to give learners flexible options matching their target books or proficiency levels.
 
 ## Outlooks
-- Choose a more suitable programming language, use a more powerful device, or improve the algorithm to enable the calculation of the coverage graph for 10,000 books. Furthermore, with 1,000 books, the algorithm can reach a threshold of 90% between two books, but not 95%, which is necessary according to P.Nation.
+- Improve the algorithm to enable the calculation of the coverage graph for 100,000 books. Furthermore, with 1,000 books, the algorithm can reach a threshold of 90% between two books, but not 95%, which is necessary according to P.Nation.
+- Change the algorithm to optimize the path by minimizing the number of word to read and not the number of books (which can have a very different number of words)
 - Add movies or TV shows suggestions by using the dialogues, must adapt the word exposure to integrate it to the known vocabulary and may be adapt the threshold. Indeed a movie might be easier to understand than a book even if the user does not master 95% of the vocabulary thanks to the context given by the staging.
 - In a real use, the user can not download thousands of books, it will be necessary to store data on a distant server. We should also examine how much memory is required to store the graph, depending on the number of available books.
-- Maybe adapt the word exposure before adding a word to the known vocabulary and sharpen the the understanding model.
-- Add several languages available.
+- Adapt the word exposure before adding a word to the known vocabulary and sharpen the the understanding model.
+- Add other languages.
 - Lead user experiments by letting people use the system for several hours, days or weeks and conclude about the usefulness of the system.
 - Add the possibility to the user to prohibit a book suggested by one of the paths computed by the algorithm.
 - Add more customization by the user. For instance the user could choose their favorite literary formats like novella, novel, poems collection, biography... They could choose particular styles like love stories, epic adventures or dramas.. It could also be possible to select their most-liked author and so on.
-- Add the possibility to find books through the author name
 
 
 ## Interface Functioning
